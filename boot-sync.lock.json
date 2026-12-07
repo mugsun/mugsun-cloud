@@ -1,7 +1,7 @@
 {
   "source": "https://github.com/mugsun/mugsun-boot",
-  "commit": "c4eade1d00546bacd96ccdced84f2b5ca019e465",
-  "digest": "56e84cb3e501fe5c8fb07176822fdedbb9592a5c3e7d47fef7b2f2039c58564a",
+  "commit": "a5a0f41aefa342d40af4217dc3d9f0c83fe98e02",
+  "digest": "af28e4e3c65ae91610abc5156108201a0152c0e1d3a21c4c7ad99246c127d8f7",
   "files": {
     "deploy/docker/boot": 6,
     "mugsun-cloud-auth": 156,
