@@ -50,7 +50,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
@@ -177,6 +179,36 @@ public class InnerClient {
 	/** 对方要去调大模型时用这个，等得久一些（{@code mugsun.cloud.inner.long-read-timeout}） */
 	public JsonNode callSlow(String serviceId, String path, Object body) {
 		return call(serviceId, path, body, properties.getLongReadTimeout());
+	}
+
+	/**
+	 * 带显式降级的内部调用：网络失败、熔断、对方忙或未部署（{@link InnerCallException}）时改走 {@code fallback}；
+	 * 对方明确返回的业务拒绝（{@link ServiceException}）照常抛出，不吞掉业务错误。
+	 */
+	public JsonNode callOrFallback(String serviceId, String path, Object body,
+								   Function<InnerCallException, JsonNode> fallback) {
+		try {
+			return call(serviceId, path, body);
+		} catch (InnerCallException e) {
+			log.warn("调用 {} 的 {} 触发降级（{}）：{}", serviceId, path, e.kind(), e.getMessage());
+			return fallback.apply(e);
+		}
+	}
+
+	/** 带默认兜底值的内部调用，见 {@link #callOrFallback(String, String, Object, Function)} */
+	public JsonNode callOrDefault(String serviceId, String path, Object body, Supplier<JsonNode> fallback) {
+		return callOrFallback(serviceId, path, body, ignored -> fallback.get());
+	}
+
+	/** 慢调用的显式降级版本，等待上限同 {@link #callSlow(String, String, Object)} */
+	public JsonNode callSlowOrFallback(String serviceId, String path, Object body,
+									   Function<InnerCallException, JsonNode> fallback) {
+		try {
+			return callSlow(serviceId, path, body);
+		} catch (InnerCallException e) {
+			log.warn("慢调用 {} 的 {} 触发降级（{}）：{}", serviceId, path, e.kind(), e.getMessage());
+			return fallback.apply(e);
+		}
 	}
 
 	/**

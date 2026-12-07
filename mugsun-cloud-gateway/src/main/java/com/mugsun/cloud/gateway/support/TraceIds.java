@@ -15,10 +15,15 @@ public final class TraceIds {
 
 	public static final String HEADER = "X-Trace-Id";
 
+	/** W3C Trace Context 标准请求头：上游未传 X-Trace-Id 时从中提取 32 位 trace-id 与链路追踪系统对齐 */
+	public static final String TRACEPARENT_HEADER = "traceparent";
+
 	/** 编号在请求上下文里的属性名 */
 	public static final String ATTRIBUTE = TraceIds.class.getName() + ".traceId";
 
 	private static final int MAX_LENGTH = 64;
+	private static final String ZERO_TRACE_ID = "00000000000000000000000000000000";
+	private static final String ZERO_SPAN_ID = "0000000000000000";
 
 	private TraceIds() {
 	}
@@ -46,6 +51,41 @@ public final class TraceIds {
 		ThreadLocalRandom random = ThreadLocalRandom.current();
 		HexFormat hex = HexFormat.of();
 		return hex.toHexDigits(random.nextLong()) + hex.toHexDigits(random.nextLong());
+	}
+
+	/**
+	 * 从 W3C {@code traceparent}（{@code version-traceId-parentId-flags}）提取 32 位小写十六进制 trace-id；
+	 * 格式不合规范、版本为 {@code ff}、或 trace-id / parent-id 全零时返回 {@code null}。
+	 */
+	public static String extractTraceparent(String value) {
+		if (value == null || value.length() != 55) {
+			return null;
+		}
+		if (value.charAt(2) != '-' || value.charAt(35) != '-' || value.charAt(52) != '-') {
+			return null;
+		}
+		String version = value.substring(0, 2);
+		String traceId = value.substring(3, 35);
+		String spanId = value.substring(36, 52);
+		String flags = value.substring(53, 55);
+		if (!isLowerHex(version) || "ff".equals(version)
+			|| !isLowerHex(traceId) || ZERO_TRACE_ID.equals(traceId)
+			|| !isLowerHex(spanId) || ZERO_SPAN_ID.equals(spanId)
+			|| !isLowerHex(flags)) {
+			return null;
+		}
+		return traceId;
+	}
+
+	private static boolean isLowerHex(String text) {
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
+			boolean ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+			if (!ok) {
+				return false;
+			}
+		}
+		return !text.isEmpty();
 	}
 
 	/** 这次请求的编号；还没分配时返回 {@code -} */

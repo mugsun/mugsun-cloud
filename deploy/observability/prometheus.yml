@@ -1,0 +1,23 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'mugsun-cloud-services'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets:
+          - 'system:8101'
+          - 'auth:8100'
+          - 'desk:8111'
+          - 'gis:8102'
+          - 'track:8103'
+          - 'ai:8104'
+          - 'log:8105'
+          - 'report:8106'
+          - 'develop:8107'
+          - 'job:8108'
+          - 'resource:8109'
+          - 'flow:8110'
+        labels:
+          platform: 'mugsun-cloud'

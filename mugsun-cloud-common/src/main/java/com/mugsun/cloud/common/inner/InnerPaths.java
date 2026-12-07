@@ -33,6 +33,12 @@ public final class InnerPaths {
 	/** 工作台服务提供：按标题找一个用户看得到的公告，给 system 里的全局搜索用 */
 	public static final String DESK_NOTICE_TITLES = "/inner/desk/notice/titles";
 
+	/** system 服务提供：按编号查单个用户的非敏感摘要（账号、昵称、部门、状态），给业务微服务用 */
+	public static final String SYSTEM_USER_SUMMARY = "/inner/system/user/summary";
+
+	/** system 服务提供：按字典编码查字典项列表，给业务微服务做编码翻译用 */
+	public static final String SYSTEM_DICT_ITEMS = "/inner/system/dict/items";
+
 	private InnerPaths() {
 	}
 }

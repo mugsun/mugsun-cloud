@@ -11,9 +11,9 @@
 | 一 | 同一件事，两边各有一个实现 | 11 处 |
 | 二 | 业务上两边做法不同 | 2 处 |
 | 三 | 单体版有、这边不带的类 | 1 个 |
-| 四 | 只有微服务版才有的类 | 105 个 |
+| 四 | 只有微服务版才有的类 | 110 个 |
 
-微服务版手写的类一共 132 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
+微服务版手写的类一共 137 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
 
 ## 这一页怎么保持是对的
 
@@ -198,7 +198,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 
 另外有两样也不同步：单体版的打包模块 `mugsun-boot-server`（只有 pom 和测试），和各模块的测试代码。业务测试在 mugsun-boot 里跑。
 
-## 四、只有微服务版才有的类（105 个）
+## 四、只有微服务版才有的类（110 个）
 
 单体版是一个进程，用不着这些。每个类后面的话是它类注释的第一句。
 
@@ -321,12 +321,14 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 - `auth`
   - `AuthApplication`：登录服务启动入口，对应 BladeX 最外层的 blade-auth。
 
-### mugsun-cloud-system（1 个）
+### mugsun-cloud-system（3 个）
 
 system 服务的启动入口。
 
 - `system`
+  - `DictItemsEndpoint`：内部接口：按字典编码返回字典项列表，供其他业务微服务做编码翻译。
   - `SystemApplication`：system 服务启动入口。
+  - `UserSummaryEndpoint`：内部接口：按编号返回当前租户下单个用户的非敏感摘要（不返回口令、手机号、身份证号）。
 
 ### mugsun-cloud-gis（2 个）
 
@@ -435,3 +437,12 @@ ai 服务的启动入口，和启动时的检查。
   - `DeskApi`：工作台内部接口里两端约好的东西：请求和响应的字段名，和数字怎么读。
   - `DeskApiAutoConfiguration`：依赖了这个模块的服务自动得到的 Bean：服务自己没有取公告的实现时，用转给工作台服务的那两个。
   - `DeskCaller`：对工作台服务发内部调用时，两个转发类共用的部分：认服务名、在请求里写上是谁在看、把没调成变成给用户看的话。
+
+### mugsun-cloud-system-api（3 个）
+
+system 服务给业务微服务调用的那一层：按编号查用户非敏感摘要、按字典编码查字典项，带降级重载。
+
+- `api.system`
+  - `SystemApi`：system 内部接口两端约好的字段名和数据结构：用户非敏感摘要与字典项。
+  - `SystemApiAutoConfiguration`：依赖了 system-api 的服务自动得到 `SystemApiClient`，按配置名向 system 服务发起内部查询。
+  - `SystemApiClient`：业务微服务向 system 服务查询用户摘要与字典项的远程客户端，提供抛错与显式降级两套方法。

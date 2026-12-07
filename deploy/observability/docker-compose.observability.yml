@@ -1,0 +1,36 @@
+# 可观测性扩展（Prometheus + Grafana）：与 deploy/docker/docker-compose.yml 叠加使用。
+# 启动：
+#   docker compose -f deploy/docker/docker-compose.yml -f deploy/observability/docker-compose.observability.yml up -d
+# 默认只绑本机：Prometheus 127.0.0.1:9090，Grafana 127.0.0.1:3000。
+services:
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=15d'
+    ports:
+      - '127.0.0.1:${MUGSUN_PROMETHEUS_PORT:-9090}:9090'
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    environment:
+      GF_SECURITY_ADMIN_USER: ${MUGSUN_GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${MUGSUN_GRAFANA_PASSWORD:?请设置 MUGSUN_GRAFANA_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - '127.0.0.1:${MUGSUN_GRAFANA_PORT:-3000}:3000'
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:

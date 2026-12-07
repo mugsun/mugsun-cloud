@@ -1,0 +1,52 @@
+{
+  "title": "Mugsun Cloud Overview",
+  "uid": "mugsun-cloud-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "在线实例数",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [{ "expr": "sum(up{job=\"mugsun-cloud-services\"})", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "全局 HTTP QPS",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "targets": [{ "expr": "sum(rate(http_server_requests_seconds_count{job=\"mugsun-cloud-services\"}[1m]))", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "5xx 错误率 (%)",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "targets": [{ "expr": "100 * sum(rate(http_server_requests_seconds_count{job=\"mugsun-cloud-services\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job=\"mugsun-cloud-services\"}[5m])), 1e-6)", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "P95 响应耗时 (ms)",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "targets": [{ "expr": "1000 * histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"mugsun-cloud-services\"}[5m])))", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "各服务 JVM 堆内存使用率 (%)",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "targets": [{ "expr": "100 * sum by (instance) (jvm_memory_used_bytes{area=\"heap\",job=\"mugsun-cloud-services\"}) / sum by (instance) (jvm_memory_max_bytes{area=\"heap\",job=\"mugsun-cloud-services\"})", "legendFormat": "{{instance}}", "refId": "A" }]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "HikariCP 活跃连接数",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "targets": [{ "expr": "hikaricp_connections_active{job=\"mugsun-cloud-services\"}", "legendFormat": "{{instance}} {{pool}}", "refId": "A" }]
+    }
+  ]
+}

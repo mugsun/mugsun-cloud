@@ -33,7 +33,14 @@ public class TraceIdFilter implements WebFilter, Ordered {
 	public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
 		List<String> given = exchange.getRequest().getHeaders().getOrEmpty(TraceIds.HEADER);
 		boolean reuse = given.size() == 1 && TraceIds.acceptable(given.get(0));
-		String traceId = reuse ? given.get(0) : TraceIds.generate();
+		String traceId;
+		if (reuse) {
+			traceId = given.get(0);
+		} else {
+			List<String> traceparent = exchange.getRequest().getHeaders().getOrEmpty(TraceIds.TRACEPARENT_HEADER);
+			String fromW3c = traceparent.size() == 1 ? TraceIds.extractTraceparent(traceparent.get(0)) : null;
+			traceId = fromW3c != null ? fromW3c : TraceIds.generate();
+		}
 		exchange.getAttributes().put(TraceIds.ATTRIBUTE, traceId);
 
 		ServerHttpResponse response = exchange.getResponse();
