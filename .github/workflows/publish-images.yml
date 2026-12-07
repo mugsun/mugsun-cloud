@@ -1,0 +1,92 @@
+name: publish-images
+
+# 多架构构建并推送 mugsun-cloud 各服务镜像到 GHCR。
+# 触发：打版本标签（v*）或在 Actions 页手动运行（workflow_dispatch）。
+# 不打 latest，只推显式版本标签。
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '镜像版本标签（例如 0.2.0）'
+        required: true
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Build & push ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - gateway
+          - auth
+          - system
+          - gis
+          - track
+          - ai
+          - desk
+          - log
+          - report
+          - develop
+          - job
+          - resource
+          - flow
+          - admin
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Resolve image tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ -n "${INPUT_TAG}" ]; then
+            ver="${INPUT_TAG#v}"
+          else
+            ver="${REF_NAME#v}"
+          fi
+          if ! [[ "${ver}" =~ ^[0-9A-Za-z._-]+$ ]]; then
+            echo "非法镜像标签：${ver}" >&2
+            exit 1
+          fi
+          echo "value=${ver}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          target: ${{ matrix.target }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          cache-from: type=gha,scope=mugsun-cloud-build
+          cache-to: type=gha,mode=max,scope=mugsun-cloud-build
+          tags: ghcr.io/mugsun/mugsun-cloud-${{ matrix.target }}:${{ steps.tag.outputs.value }}
