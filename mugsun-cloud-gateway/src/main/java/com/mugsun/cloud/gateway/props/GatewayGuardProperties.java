@@ -114,6 +114,12 @@ public class GatewayGuardProperties {
 	/** 那份配置所在的分组；留空表示和服务注册用同一个分组 */
 	private String lanesGroup = "";
 
+	/**
+	 * 是否启用网关聚合接口文档（OpenAPI / Swagger）：聚合注册中心里各业务服务的 {@code /v3/api-docs}。
+	 * 默认不启用（生产不暴露接口文档）。
+	 */
+	private boolean apiDocs = false;
+
 	public String getTrustedProxies() {
 		return trustedProxies;
 	}
@@ -248,5 +254,13 @@ public class GatewayGuardProperties {
 
 	public void setLanesGroup(String lanesGroup) {
 		this.lanesGroup = lanesGroup == null ? "" : lanesGroup;
+	}
+
+	public boolean isApiDocs() {
+		return apiDocs;
+	}
+
+	public void setApiDocs(Boolean apiDocs) {
+		this.apiDocs = apiDocs != null && apiDocs;
 	}
 }

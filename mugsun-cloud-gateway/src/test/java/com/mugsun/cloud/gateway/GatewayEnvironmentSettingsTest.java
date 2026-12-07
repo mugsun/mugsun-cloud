@@ -1,6 +1,7 @@
 package com.mugsun.cloud.gateway;
 
 import com.mugsun.cloud.config.NacosConfigSource;
+import com.mugsun.cloud.gateway.apidocs.ApiDocsConfiguration;
 import com.mugsun.cloud.gateway.lane.LaneConfiguration;
 import com.mugsun.cloud.gateway.props.GatewayGuardProperties;
 import com.mugsun.cloud.gateway.route.DynamicRouteConfiguration;
@@ -49,7 +50,8 @@ class GatewayEnvironmentSettingsTest extends GatewayTestBase {
 			Map.entry("MUGSUN_GATEWAY_ACCESS_LOG", "problems"),
 			Map.entry("MUGSUN_GATEWAY_SLOW_MILLIS", "1500"),
 			Map.entry("MUGSUN_GATEWAY_DYNAMIC_ROUTES", "true"),
-			Map.entry("MUGSUN_GATEWAY_LANES", "true"));
+			Map.entry("MUGSUN_GATEWAY_LANES", "true"),
+			Map.entry("MUGSUN_GATEWAY_API_DOCS", "true"));
 
 		@Override
 		protected Map<String, String> variables() {
@@ -85,6 +87,8 @@ class GatewayEnvironmentSettingsTest extends GatewayTestBase {
 		assertThat(context.getBeanNamesForType(DynamicRouteConfiguration.class)).hasSize(1);
 		assertThat(properties.isLanes()).isTrue();
 		assertThat(context.getBeanNamesForType(LaneConfiguration.RulesFromNacos.class)).hasSize(1);
+		assertThat(properties.isApiDocs()).isTrue();
+		assertThat(context.getBeanNamesForType(ApiDocsConfiguration.class)).hasSize(1);
 		// 这里没有连 Nacos：两个开关都开着，也没有「去 Nacos 读哪一份配置」
 		assertThat(context.getBeanNamesForType(NacosConfigSource.Watch.class)).isEmpty();
 	}

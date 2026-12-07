@@ -1,5 +1,6 @@
 package com.mugsun.cloud.gateway;
 
+import com.mugsun.cloud.gateway.apidocs.ApiDocsConfiguration;
 import com.mugsun.cloud.gateway.lane.LaneConfiguration;
 import com.mugsun.cloud.gateway.props.GatewayGuardProperties;
 import com.mugsun.cloud.gateway.route.DynamicRouteConfiguration;
@@ -70,6 +71,8 @@ class GatewayBlankSettingsTest extends GatewayTestBase {
 		assertThat(context.getBeanNamesForType(DynamicRouteConfiguration.class)).isEmpty();
 		assertThat(properties.isLanes()).isFalse();
 		assertThat(context.getBeanNamesForType(LaneConfiguration.RulesFromNacos.class)).isEmpty();
+		assertThat(properties.isApiDocs()).isFalse();
+		assertThat(context.getBeanNamesForType(ApiDocsConfiguration.class)).isEmpty();
 	}
 
 	@Test

@@ -221,6 +221,9 @@ mugsun:
     # 放灰度规则的那份配置的 Data ID 和分组；分组留空表示和服务注册用同一个（MUGSUN_NACOS_GROUP）
     lanes-data-id: mugsun-gateway-lanes.yaml
     lanes-group:
+    # 聚合接口文档：打开后网关提供 /v3/api-docs/swagger-config、/v3/api-docs/{service} 与相对路径的
+    # /swagger-ui/swagger-initializer.js，把注册中心里的各业务服务文档聚合到同一个 Swagger 页面；默认关闭
+    api-docs: ${MUGSUN_GATEWAY_API_DOCS:false}
 
 ---
 # 分环境的 Nacos 配置：带着对应的 profile 启动时才读，盖过上面不分环境的两份。三段的写法一样，只是名字里的环境不同

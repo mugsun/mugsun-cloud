@@ -11,9 +11,9 @@
 | 一 | 同一件事，两边各有一个实现 | 11 处 |
 | 二 | 业务上两边做法不同 | 2 处 |
 | 三 | 单体版有、这边不带的类 | 1 个 |
-| 四 | 只有微服务版才有的类 | 103 个 |
+| 四 | 只有微服务版才有的类 | 105 个 |
 
-微服务版手写的类一共 130 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
+微服务版手写的类一共 132 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
 
 ## 这一页怎么保持是对的
 
@@ -198,7 +198,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 
 另外有两样也不同步：单体版的打包模块 `mugsun-boot-server`（只有 pom 和测试），和各模块的测试代码。业务测试在 mugsun-boot 里跑。
 
-## 四、只有微服务版才有的类（103 个）
+## 四、只有微服务版才有的类（105 个）
 
 单体版是一个进程，用不着这些。每个类后面的话是它类注释的第一句。
 
@@ -259,12 +259,15 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `TenantDataSourceRegistryAspect`：本进程里有人直接注册或注销租户数据源时（system 的控制器在保存、删除以后会这样做），让这次操作和定时比较互斥，并告诉 `TenantDataSourceSync` 连接池现在是按哪份配置建的。
   - `TenantDataSourceSync`：让本进程里的租户独立数据源和库里的配置保持一致。
 
-### mugsun-cloud-gateway（39 个）
+### mugsun-cloud-gateway（41 个）
 
 网关：所有请求的入口。转发、限流、黑白名单、灰度发布、动态路由、访问日志都在这里。
 
 - `gateway`
   - `GatewayApplication`：网关启动入口。
+- `gateway.apidocs`
+  - `ApiDocsConfiguration`：网关聚合接口文档的总开关：`mugsun.gateway.api-docs` 不是 true 时不注册任何路由和处理器，默认关闭。
+  - `ApiDocsHandler`：聚合注册中心里各业务服务的 OpenAPI 文档，提供 Swagger UI 所需的配置与文档代理端点。
 - `gateway.error`
   - `GatewayErrorHandler`：网关自己产生的失败响应（转发出错、请求被网关拒绝）：状态码按出错原因定，响应体用后端的统一格式。
   - `GatewayRejectedException`：网关主动拒绝的请求。

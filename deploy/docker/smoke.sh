@@ -29,7 +29,7 @@ export MUGSUN_GATEWAY_ACCESS_LOG="" MUGSUN_GATEWAY_SLOW_MILLIS=""
 export MUGSUN_GATEWAY_DENY_IPS=203.0.113.7 MUGSUN_GATEWAY_ALLOW_IPS=""
 export MUGSUN_GATEWAY_RESTRICTED_PATHS=/smoke-restricted MUGSUN_GATEWAY_RESTRICTED_ALLOW_IPS=""
 export MUGSUN_GATEWAY_RATE_LIMIT="" MUGSUN_GATEWAY_RATE_LIMIT_PATHS="/smoke-limited=3/60s"
-export MUGSUN_GATEWAY_RATE_LIMIT_EXEMPT_IPS=""
+export MUGSUN_GATEWAY_RATE_LIMIT_EXEMPT_IPS="" MUGSUN_GATEWAY_API_DOCS=""
 DC=(docker compose -f docker-compose.yml)
 # 拆出新服务时：在 APP_SERVICES 里补上名字，并在下面的 serving 里加一条它的接口
 APP_SERVICES="system gis track ai log report develop job resource flow desk auth"
