@@ -1,0 +1,174 @@
+# Mugsun Cloud Kubernetes / Helm 生产部署默认值。
+# 口令和密钥绝不写在这里：请先创建 Kubernetes Secret，再在 secrets.existingSecret 指定名称。
+
+image:
+  registry: ghcr.io/mugsun
+  tag: "0.2.0"
+  pullPolicy: IfNotPresent
+
+timezone: Asia/Shanghai
+javaOpts: "-XX:MaxRAMPercentage=75.0"
+
+# 外部基础设施地址（生产建议使用托管高可用 PostgreSQL、Redis 与 Nacos 集群）
+external:
+  nacosAddr: "nacos.infra.svc.cluster.local:8848"
+  nacosNamespace: ""
+  nacosGroup: "DEFAULT_GROUP"
+  configCenter: "true"
+  jdbcUrl: "jdbc:postgresql://postgres.infra.svc.cluster.local:5432/mugsun"
+  trackJdbcUrl: "jdbc:postgresql://postgres.infra.svc.cluster.local:5432/mugsun_track"
+  redisHost: "redis.infra.svc.cluster.local"
+  redisPort: "6379"
+
+# 必须预先创建的 Secret，包含：
+#   JDBC_USER, JDBC_PASSWORD, REDIS_PASSWORD, NACOS_USERNAME, NACOS_PASSWORD,
+#   MUGSUN_INNER_SECRET, MUGSUN_INIT_PASSWORD, SA_TOKEN_JWT_SECRET, SM4_KEY
+secrets:
+  existingSecret: "mugsun-cloud-secrets"
+
+gatewayConfig:
+  trustedProxies: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+  accessLog: "problems"
+  slowMillis: "3000"
+  rateLimit: "600/60s"
+  rateLimitPaths: "/auth/login=20/60s,/auth/captcha=30/60s"
+  dynamicRoutes: "true"
+  lanes: "false"
+  apiDocs: "false"
+
+ingress:
+  enabled: true
+  className: nginx
+  host: mugsun.example.com
+  tlsSecretName: ""
+
+# 14 个服务配置：gis / track / ai / admin 支持按需关闭（enabled: false）
+services:
+  gateway:
+    enabled: true
+    port: 8080
+    healthPath: /_gateway/health
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 6
+    cpuRequest: 250m
+    memoryRequest: 384Mi
+    memoryLimit: 768Mi
+    isGateway: true
+  auth:
+    enabled: true
+    port: 8100
+    healthPath: /ping
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 4
+    cpuRequest: 250m
+    memoryRequest: 512Mi
+    memoryLimit: 1Gi
+  system:
+    enabled: true
+    port: 8101
+    healthPath: /ping
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 6
+    cpuRequest: 500m
+    memoryRequest: 768Mi
+    memoryLimit: 1536Mi
+  desk:
+    enabled: true
+    port: 8111
+    healthPath: /ping
+    replicas: 1
+    minReplicas: 1
+    maxReplicas: 3
+    cpuRequest: 200m
+    memoryRequest: 384Mi
+    memoryLimit: 768Mi
+  gis:
+    enabled: true
+    port: 8102
+    healthPath: /ping
+    replicas: 1
+    minReplicas: 1
+    maxReplicas: 4
+    cpuRequest: 250m
+    memoryRequest: 512Mi
+    memoryLimit: 1Gi
+  track:
+    enabled: true
+    port: 8103
+    healthPath: /ping
+    replicas: 1
+    minReplicas: 1
+    maxReplicas: 6
+    cpuRequest: 300m
+    memoryRequest: 512Mi
+    memoryLimit: 1Gi
+  ai:
+    enabled: true
+    port: 8104
+    healthPath: /ping
+    replicas: 1
+    minReplicas: 1
+    maxReplicas: 4
+    cpuRequest: 300m
+    memoryRequest: 512Mi
+    memoryLimit: 1Gi
+  log:
+    enabled: true
+    port: 8105
+    healthPath: /ping
+    replicas: 1
+    cpuRequest: 150m
+    memoryRequest: 384Mi
+    memoryLimit: 768Mi
+  report:
+    enabled: true
+    port: 8106
+    healthPath: /ping
+    replicas: 1
+    cpuRequest: 150m
+    memoryRequest: 384Mi
+    memoryLimit: 768Mi
+  develop:
+    enabled: true
+    port: 8107
+    healthPath: /ping
+    replicas: 1
+    cpuRequest: 150m
+    memoryRequest: 384Mi
+    memoryLimit: 768Mi
+  job:
+    enabled: true
+    port: 8108
+    healthPath: /ping
+    replicas: 1
+    cpuRequest: 200m
+    memoryRequest: 384Mi
+    memoryLimit: 768Mi
+  resource:
+    enabled: true
+    port: 8109
+    healthPath: /ping
+    replicas: 1
+    cpuRequest: 200m
+    memoryRequest: 384Mi
+    memoryLimit: 768Mi
+  flow:
+    enabled: true
+    port: 8110
+    healthPath: /ping
+    replicas: 1
+    cpuRequest: 200m
+    memoryRequest: 512Mi
+    memoryLimit: 1Gi
+  admin:
+    enabled: false
+    port: 8200
+    healthPath: /actuator/health
+    replicas: 1
+    cpuRequest: 150m
+    memoryRequest: 384Mi
+    memoryLimit: 768Mi
+    isAdmin: true

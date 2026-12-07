@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-common-config
+  labels:
+    app.kubernetes.io/part-of: mugsun-cloud
+data:
+  TZ: {{ .Values.timezone | quote }}
+  JAVA_OPTS: {{ .Values.javaOpts | quote }}
+  MUGSUN_NACOS_ADDR: {{ .Values.external.nacosAddr | quote }}
+  MUGSUN_NACOS_NAMESPACE: {{ .Values.external.nacosNamespace | quote }}
+  MUGSUN_NACOS_GROUP: {{ .Values.external.nacosGroup | quote }}
+  MUGSUN_CONFIG_CENTER: {{ .Values.external.configCenter | quote }}
+  JDBC_URL: {{ .Values.external.jdbcUrl | quote }}
+  TRACK_JDBC_URL: {{ .Values.external.trackJdbcUrl | quote }}
+  REDIS_HOST: {{ .Values.external.redisHost | quote }}
+  REDIS_PORT: {{ .Values.external.redisPort | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-gateway-config
+  labels:
+    app.kubernetes.io/part-of: mugsun-cloud
+data:
+  MUGSUN_OPENAPI_TRUSTED_PROXIES: {{ .Values.gatewayConfig.trustedProxies | quote }}
+  MUGSUN_GATEWAY_ACCESS_LOG: {{ .Values.gatewayConfig.accessLog | quote }}
+  MUGSUN_GATEWAY_SLOW_MILLIS: {{ .Values.gatewayConfig.slowMillis | quote }}
+  MUGSUN_GATEWAY_RATE_LIMIT: {{ .Values.gatewayConfig.rateLimit | quote }}
+  MUGSUN_GATEWAY_RATE_LIMIT_PATHS: {{ .Values.gatewayConfig.rateLimitPaths | quote }}
+  MUGSUN_GATEWAY_DYNAMIC_ROUTES: {{ .Values.gatewayConfig.dynamicRoutes | quote }}
+  MUGSUN_GATEWAY_LANES: {{ .Values.gatewayConfig.lanes | quote }}
+  MUGSUN_GATEWAY_API_DOCS: {{ .Values.gatewayConfig.apiDocs | quote }}

@@ -11,9 +11,9 @@
 | 一 | 同一件事，两边各有一个实现 | 12 处 |
 | 二 | 业务上两边做法不同 | 1 处 |
 | 三 | 单体版有、这边不带的类 | 1 个 |
-| 四 | 只有微服务版才有的类 | 111 个 |
+| 四 | 只有微服务版才有的类 | 113 个 |
 
-微服务版手写的类一共 138 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
+微服务版手写的类一共 140 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
 
 ## 这一页怎么保持是对的
 
@@ -200,7 +200,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 
 另外有两样也不同步：单体版的打包模块 `mugsun-boot-server`（只有 pom 和测试），和各模块的测试代码。业务测试在 mugsun-boot 里跑。
 
-## 四、只有微服务版才有的类（111 个）
+## 四、只有微服务版才有的类（113 个）
 
 单体版是一个进程，用不着这些。每个类后面的话是它类注释的第一句。
 
@@ -449,3 +449,12 @@ system 服务给业务微服务调用的那一层：按编号查用户非敏感�
   - `SystemApi`：system 内部接口两端约好的字段名和数据结构：用户非敏感摘要与字典项。
   - `SystemApiAutoConfiguration`：依赖了 system-api 的服务自动得到 `SystemApiClient`，按配置名向 system 服务发起内部查询。
   - `SystemApiClient`：业务微服务向 system 服务查询用户摘要与字典项的远程客户端，提供抛错与显式降级两套方法。
+
+### mugsun-cloud-biz-template（2 个）
+
+独立业务微服务扩展模板：演示外部业务服务接入 Nacos、网关、权限、多租户与 system-api 内部调用。
+
+- `com.example.biz`
+  - `BizDemoApplication`：业务微服务启动入口：复用 mugsun-cloud-common 提供的登录态、租户、数据权限与内部调用底座。
+- `com.example.biz.controller`
+  - `BizDemoController`：业务微服务示例控制器：演示权限校验、租户读取以及经 `SystemApiClient` 跨服务查询用户与字典（带降级）。

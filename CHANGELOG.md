@@ -248,6 +248,19 @@
   - `GET /system/track/pages` 多了 `type` 参数：`top`（默认）、`entry`、`exit`
   - 入口页带进入次数、跳出次数和跳出率，退出页带退出次数、浏览量和退出率
   - 接口在埋点服务上，网关的路由不用改；这次不改库
+- 持续集成与镜像发布工作流（`.github/workflows/ci.yml`、`publish-images.yml`）
+  - CI 自动执行工作流安全规则校验、同步锁校验、差异表校验与全量 `mvnw verify`
+  - 标签触发或手动触发按 14 个构建目标发布多架构镜像到 GHCR
+- 网关聚合接口文档（`MUGSUN_GATEWAY_API_DOCS`，默认关闭）
+  - 开启后自动发现注册中心里的业务服务，提供 `/v3/api-docs/swagger-config` 与 `/v3/api-docs/{service}`
+  - 提供相对路径的 `/swagger-ui/swagger-initializer.js` 并改写文档 `servers`，支持 `/api` 反代访问
+- 内部调用显式降级与 `mugsun-cloud-system-api` 契约模块
+  - `InnerClient` 新增 `callOrFallback`、`callOrDefault`、`callSlowOrFallback`
+  - `system` 服务开放用户非敏感摘要与字典项内部接口，配套 `SystemApiClient` 供业务微服务复用
+- 可观测性配套：网关支持从 W3C `traceparent` 提取追踪号；新增 `deploy/observability/` Prometheus + Grafana 模板
+- 审批流 AI 预审节点在微服务版打通：审批流服务经 `/inner/ai/flow/approval` 转交 ai 服务执行，移除原禁用拦阻
+- 内部调用查询时限扩展至 `JdbcTemplate`：`InnerJdbcTimeoutPostProcessor` 覆盖埋点库直连统计查询
+- Kubernetes Helm Chart（`deploy/k8s/helm/mugsun-cloud`）、独立业务服务模板（`examples/mugsun-cloud-biz-template`）与单体微服务响应对拍脚本（`scripts/boot_cloud_parity.py`）
 
 ### 变更
 

@@ -1,0 +1,31 @@
+spring:
+  config:
+    import:
+      - classpath:mugsun-boot-defaults.yml
+      - classpath:mugsun-cloud-defaults.yml
+      - optional:nacos:mugsun.yaml
+      - optional:nacos:mugsun-biz-demo.yaml
+---
+server:
+  port: 8120
+spring:
+  application:
+    name: mugsun-biz-demo
+  flyway:
+    enabled: false
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+    import:
+      - optional:nacos:mugsun-dev.yaml
+      - optional:nacos:mugsun-biz-demo-dev.yaml
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+    import:
+      - optional:nacos:mugsun-prod.yaml
+      - optional:nacos:mugsun-biz-demo-prod.yaml

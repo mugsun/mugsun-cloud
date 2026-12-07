@@ -135,6 +135,7 @@
     "mugsun-cloud-ops-api/mugsun-cloud-resource-api": "文件和短信服务给别的服务调用的那一层：把发短信、验短信验证码转给文件和短信服务的类，和两端约好的字段名。",
     "mugsun-cloud-ops-api/mugsun-cloud-flow-api": "审批流服务给别的服务调用的那一层：把取待办转给审批流服务的类，和两端约好的字段名。",
     "mugsun-cloud-service-api/mugsun-cloud-desk-api": "工作台服务给别的服务调用的那一层：把取首页要的公告、按标题找公告转给工作台服务的类，和两端约好的字段名。",
-    "mugsun-cloud-service-api/mugsun-cloud-system-api": "system 服务给业务微服务调用的那一层：按编号查用户非敏感摘要、按字典编码查字典项，带降级重载。"
+    "mugsun-cloud-service-api/mugsun-cloud-system-api": "system 服务给业务微服务调用的那一层：按编号查用户非敏感摘要、按字典编码查字典项，带降级重载。",
+    "examples/mugsun-cloud-biz-template": "独立业务微服务扩展模板：演示外部业务服务接入 Nacos、网关、权限、多租户与 system-api 内部调用。"
   }
 }

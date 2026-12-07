@@ -194,6 +194,7 @@ java -jar mugsun-cloud-service/mugsun-cloud-system/target/mugsun-cloud-system.ja
 | `MUGSUN_GATEWAY_RATE_LIMIT_EXEMPT_IPS` | 不限流的地址段 | 空，即没有 |
 | `MUGSUN_GATEWAY_DYNAMIC_ROUTES` | 写 `true` 让网关另外从 Nacos 的配置 `mugsun-gateway-routes.yaml` 里读路由，改了不用重启网关 | `false` |
 | `MUGSUN_GATEWAY_LANES` | 写 `true` 让网关从 Nacos 的配置 `mugsun-gateway-lanes.yaml` 里读灰度规则：哪些请求发给灰度实例。改了不用重启网关 | `false` |
+| `MUGSUN_GATEWAY_API_DOCS` | 写 `true` 让网关聚合注册中心各业务服务的 OpenAPI 文档（`/v3/api-docs/swagger-config`、`/v3/api-docs/{service}`） | `false` |
 | `MUGSUN_LANE` | 配给一个服务的某个实例，值是灰度标记，例如 `canary`。配了的是灰度实例，只接带着这个标记的请求 | 空，即正式实例 |
 
 配置项也可以放在 Nacos 里（配置中心）：网关和各服务启动时到 Nacos 读 `mugsun.yaml`（大家共用）和 `<服务名>.yaml`（比如 `mugsun-system.yaml`），带着 `dev`、`test`、`prod` 启动时再读 `mugsun-<环境>.yaml` 和 `<服务名>-<环境>.yaml`。这几份都可以不建。里面的配置项盖过包里的配置文件；命令行参数、名字和配置项对得上的环境变量（比如上面网关的那些开关）又盖过它们。包里的配置文件用 `${变量}` 引用、名字对不上的环境变量（比如 `JDBC_URL`）会被 Nacos 里的同一项盖过。谁盖过谁的细节、改了以后什么时候生效、写错了会怎样、Nacos 的账号要什么权限，见[部署注意事项](./docs/deployment.md)第 17 节。
@@ -260,10 +261,8 @@ system（管菜单）和登录服务（管登录信息）按注册中心里有�
 
 ## 目前的限制
 
-- 审批流里的 AI 预审节点在这个版本里用不了。流程要走到这种节点时，发起、审批通过、退回、撤回都会被拒绝，流程留在原来的位置；带这种节点的流程要先在流程设计里去掉它再用。从单体版迁过来之前先看[部署注意事项](./docs/deployment.md)的第 15 节。
 - 服务之间的调用只签名，不加密，各服务共用一把密钥。服务端口不能让网关和其它服务以外的机器访问到。
 - 内部接口留给别的租户的名额是合用的，不是每个租户各有一份：默认一个接口 6 个名额，一个租户占着 5 个、第二个租户占着剩下的 1 个时，第三个租户在这个接口上会得到「服务正忙」。要多留几个可以调配置，见[部署注意事项](./docs/deployment.md)第 4 节。
-- 内部调用的查询时限只管经 MyBatis 发出的查询。给 AI 解读埋点数据用的统计是用 `JdbcTemplate` 查的，不受它管，卡住时要等查询自己结束。
 - PowerJob 执行器只在定时任务服务上启动。埋点的三个 PowerJob 处理器在这个版本里用不了，替代办法见[部署注意事项](./docs/deployment.md)。
 - 只读演示模式（`demo` profile）没有在微服务版里验证过。
 - 在 system 里改了数据权限规则、接口权限、租户数据源，或者停用了租户、改了套餐，处理保存的那个实例立即生效，其它实例约 1 秒后生效。见[部署注意事项](./docs/deployment.md)的第 7 节。
@@ -271,8 +270,7 @@ system（管菜单）和登录服务（管登录信息）按注册中心里有�
 - 灰度发布只能按客户端地址、访问的域名和比例分，不能按租户或用户分：网关不解析登录令牌。前端页面不在灰度的范围里。灰度实例是这个服务多出来的一个实例，上一条对它一样适用。
 - mugsun-boot 的测试没有同步过来，这里只有微服务版自己那部分代码的测试。业务逻辑的测试在 mugsun-boot 里跑。
 - 配置中心里改的配置，运行中的实例都收得到，但马上生效的只有日志级别这一类。网关的开关和数据库连接要重启才生效，其它配置项没有逐项测过，按要重启对待。存进去的配置没有校验：值写错了运行中看不出来，重启时服务起不来。启动时 Nacos 连不上、本地又没有缓存时，服务会用包里的配置起来，不报错。见[部署注意事项](./docs/deployment.md)第 17 节。
-- Docker 编排是单机的：每个服务默认一个实例（system 可以用 `MUGSUN_SYSTEM_REPLICAS` 起多个），Nacos 是单机模式，数据库和 Redis 没有主备。
-- 镜像没有发布到镜像仓库，要用就从源码构建。没有 CI。
+- Docker 编排是单机的：每个服务默认一个实例（system 可以用 `MUGSUN_SYSTEM_REPLICAS` 起多个），Nacos 是单机模式，数据库和 Redis 没有主备；集群生产部署请使用 [deploy/k8s](./deploy/k8s/README.md) 下的 Helm Chart。
 
 ## 相关仓库
 

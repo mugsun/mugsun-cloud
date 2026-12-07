@@ -1,0 +1,11 @@
+apiVersion: v2
+name: mugsun-cloud
+description: Mugsun Cloud microservices platform Helm chart (14 services, Nacos, PostgreSQL, Redis)
+type: application
+version: 0.2.0
+appVersion: "0.2.0"
+keywords:
+  - mugsun
+  - spring-cloud
+  - microservices
+home: https://github.com/mugsun/mugsun-cloud
