@@ -75,7 +75,8 @@
       "client.mapper.SysClientMapper",
       "log.UsualLogService",
       "captcha.CaptchaType",
-      "app.AppUserReader"
+      "app.AppUserReader",
+      "ai.flow.AiApprovalConstants"
     ],
     "commonControllers": [
       "controller.PingController"
@@ -159,7 +160,9 @@
           "app.AppTodoService",
           "app.dto.AppTodoDetailVO",
           "app.dto.AppFieldVO",
-          "app.dto.AppHandleDTO"
+          "app.dto.AppHandleDTO",
+          "ai.flow.AiApprovalNodeConfig",
+          "ai.flow.AiApprovalNodeListener"
         ]
       },
       {

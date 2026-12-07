@@ -18,6 +18,9 @@ public final class InnerPaths {
 	/** ai 服务提供：用大模型把一句话的建表描述变成代码生成的草稿 */
 	public static final String AI_GEN_DRAFT = "/inner/ai/gen/draft";
 
+	/** ai 服务提供：执行审批流 AI 预审节点绑定的 AI 应用，给审批流服务用 */
+	public static final String AI_FLOW_APPROVAL = "/inner/ai/flow/approval";
+
 	/** 文件和短信服务提供：短信验证码的发送、回显和校验，给 system 里的登录用 */
 	public static final String RESOURCE_SMS_CODE = "/inner/resource/sms/code";
 

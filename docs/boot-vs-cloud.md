@@ -8,12 +8,12 @@
 
 | | 是什么 | 现在有多少 |
 | --- | --- | --- |
-| 一 | 同一件事，两边各有一个实现 | 11 处 |
-| 二 | 业务上两边做法不同 | 2 处 |
+| 一 | 同一件事，两边各有一个实现 | 12 处 |
+| 二 | 业务上两边做法不同 | 1 处 |
 | 三 | 单体版有、这边不带的类 | 1 个 |
-| 四 | 只有微服务版才有的类 | 110 个 |
+| 四 | 只有微服务版才有的类 | 111 个 |
 
-微服务版手写的类一共 137 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
+微服务版手写的类一共 138 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
 
 ## 这一页怎么保持是对的
 
@@ -41,7 +41,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 2. 第一节、第二节的每一处都有测试，名字列在各自下面。
 3. 同一组请求分别发给单体版和微服务版，逐个对比返回的结果：**还没有做**，排在各模块拆完以后。
 
-## 一、同一件事，两边各有一个实现（11 处）
+## 一、同一件事，两边各有一个实现（12 处）
 
 单体版里各模块在同一个进程里，互相直接调用。微服务版里它们在不同的服务里，所以同一个接口这边另写了一个实现。接口本身在同步来的代码里，两边用的是同一个。做法有两种：
 
@@ -168,20 +168,22 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 - 怎么保证一样：track 把提问发给 ai 服务的内部接口，解析的仍然是单体版的那个实现。三种情况和单体版一一对应：ai 服务没部署，直接用规则解析、不提示；ai 服务在但没调成，用规则解析并提示模型调用失败；调成了，意图和参数原样用。数字仍然全部来自 track 自己的埋点分析。
 - 测试：`RemoteTrackAskLlmGatewayTest`、`TrackAskIntentEndpointTest`
 
-## 二、业务上两边做法不同（2 处）
+### 12. 审批流 AI 预审节点调用 AI 应用
+
+- 接口：`common.module.AiFlowApprovalPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`ai.flow.LocalAiFlowApprovalPort`（同步在 mugsun-cloud-ai）
+- 微服务版的实现：`flow.RemoteAiFlowApprovalPort`（mugsun-cloud-flow）
+- 一起用到的手写类：`ai.AiFlowApprovalEndpoint`（mugsun-cloud-ai）
+- 为什么另写：单体版里审批流的 AI 预审节点监听器直接调同进程里的 AI 应用执行器；微服务版里审批流在审批流服务，AI 应用在 ai 服务。
+- 做法：转给对方服务
+- 怎么保证一样：审批流服务把 AI 应用编号、实例租户、发起人、白名单筛选后的输入和超时上限发给 ai 服务的内部接口，那边执行的是单体版同一份 LocalAiFlowApprovalPort；ai 服务不在线或调用失败时返回失败结果，由监听器按节点配置的 onFailure 策略处理。
+- 测试：`RemoteAiFlowApprovalPortTest`、`AiFlowApprovalEndpointTest`
+
+## 二、业务上两边做法不同（1 处）
 
 同一个功能，用户在两个版本里看到的不一样。每一处都是暂时没法做成一样，原因写在下面。
 
-### 1. 审批流里的 AI 预审节点
-
-- 单体版：审批流里可以放 AI 预审节点：由 AI 模块里的监听器调用 AI 应用，决定通过、退回还是转人工。
-- 微服务版：这个节点不能用。流程要走到它时被拦下并提示；单体版里留下来、已经停在这个节点上的任务只能退回或作废，不能通过。
-- 为什么不一样：那个监听器在 AI 模块里，微服务版的审批流服务里没有它。流程引擎找不到监听器时不报错、直接跳过，节点会变成发起人自己点一下就过的普通任务，预审等于没有，所以拦下。要让它在微服务版里真正能用，得先改 mugsun-boot：把监听器里操作流程的部分和调用 AI 的部分拆开，前一半留在审批流服务，后一半放到 ai 服务。
-- 微服务版的类：`flow.AiApprovalNodeGate`（mugsun-cloud-flow）、`flow.AiApprovalNodeGuard`（mugsun-cloud-flow）
-- 单体版相关的类：`ai.flow.AiApprovalNodeListener`（同步在 mugsun-cloud-ai）、`system.service.MugsunFlowListener`（同步在 mugsun-cloud-flow）
-- 测试：`AiApprovalNodeGateTest`、`AiApprovalNodeGuardTest`
-
-### 2. 监控接口谁能访问
+### 1. 监控接口谁能访问
 
 - 单体版：只开放健康检查、基本信息、指标这几个监控接口，哪些要登录、要什么权限由 `ActuatorAuthFilter` 判断。
 - 微服务版：监控接口全部打开。内网里直接连服务端口的（监控中心）不用登录、全部能看；经网关来的和单体版一样，还是那几个接口，仍然由 `ActuatorAuthFilter` 判断。
@@ -198,7 +200,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 
 另外有两样也不同步：单体版的打包模块 `mugsun-boot-server`（只有 pom 和测试），和各模块的测试代码。业务测试在 mugsun-boot 里跑。
 
-## 四、只有微服务版才有的类（110 个）
+## 四、只有微服务版才有的类（111 个）
 
 单体版是一个进程，用不着这些。每个类后面的话是它类注释的第一句。
 
@@ -216,7 +218,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `LogSecretsMasking`：把 `LogSecrets` 接到日志的出口上：给每个写日志的出口（控制台、日志文件）的格式外面包一层 `MaskedLayout`。
   - `MaskedLayout`：包在原来的格式外面：一行日志照原样排好以后，整行过一遍 `LogSecrets.mask` 再交出去。
 
-### mugsun-cloud-common（32 个）
+### mugsun-cloud-common（33 个）
 
 各服务都带的公共层里手写的部分：服务之间的内部调用、灰度标记、机器号、几个实例之间同步内存里的状态、启动和停止的顺序。
 
@@ -228,6 +230,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `InnerDeadline`：当前线程正在处理的那次内部调用，调用方最多等到什么时候。
   - `InnerEndpoint`：一个只给别的服务调用的接口。
   - `InnerGate`：一个内部接口的名额：同时最多放 `limit` 个请求进去处理，其中同一个租户最多 `perTenant` 个。
+  - `InnerJdbcTimeoutPostProcessor`：为所有数据源（含 `JdbcTemplate` 直连的埋点库）补齐内部调用查询时限：使用子类代理保留 `FlexDataSource` 等具体类型，且仅在 `InnerDeadline.active()` 为 true 时代理连接，对非内部调用零开销。
   - `InnerMappingGuard`：启动时检查：不允许有 Controller 挂在 `/inner` 下，有就拒绝启动。
   - `InnerNonceStore`：记住最近用过的随机串，让同一个请求不能被重放第二次。
   - `InnerPaths`：现有的内部接口。

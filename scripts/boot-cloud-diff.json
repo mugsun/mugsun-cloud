@@ -91,18 +91,17 @@
       "why": "单体版里埋点的「问数据」直接调 AI 模块的实现，让大模型把提问解析成意图。微服务版里埋点在 track 服务，大模型在 ai 服务。",
       "same": "track 把提问发给 ai 服务的内部接口，解析的仍然是单体版的那个实现。三种情况和单体版一一对应：ai 服务没部署，直接用规则解析、不提示；ai 服务在但没调成，用规则解析并提示模型调用失败；调成了，意图和参数原样用。数字仍然全部来自 track 自己的埋点分析。",
       "tests": ["RemoteTrackAskLlmGatewayTest", "TrackAskIntentEndpointTest"]
+    },
+    "com.mugsun.cloud.flow.RemoteAiFlowApprovalPort": {
+      "title": "审批流 AI 预审节点调用 AI 应用",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.ai.AiFlowApprovalEndpoint"],
+      "why": "单体版里审批流的 AI 预审节点监听器直接调同进程里的 AI 应用执行器；微服务版里审批流在审批流服务，AI 应用在 ai 服务。",
+      "same": "审批流服务把 AI 应用编号、实例租户、发起人、白名单筛选后的输入和超时上限发给 ai 服务的内部接口，那边执行的是单体版同一份 LocalAiFlowApprovalPort；ai 服务不在线或调用失败时返回失败结果，由监听器按节点配置的 onFailure 策略处理。",
+      "tests": ["RemoteAiFlowApprovalPortTest", "AiFlowApprovalEndpointTest"]
     }
   },
   "differs": [
-    {
-      "title": "审批流里的 AI 预审节点",
-      "boot_side": "审批流里可以放 AI 预审节点：由 AI 模块里的监听器调用 AI 应用，决定通过、退回还是转人工。",
-      "cloud_side": "这个节点不能用。流程要走到它时被拦下并提示；单体版里留下来、已经停在这个节点上的任务只能退回或作废，不能通过。",
-      "why": "那个监听器在 AI 模块里，微服务版的审批流服务里没有它。流程引擎找不到监听器时不报错、直接跳过，节点会变成发起人自己点一下就过的普通任务，预审等于没有，所以拦下。要让它在微服务版里真正能用，得先改 mugsun-boot：把监听器里操作流程的部分和调用 AI 的部分拆开，前一半留在审批流服务，后一半放到 ai 服务。",
-      "cloud": ["com.mugsun.cloud.flow.AiApprovalNodeGate", "com.mugsun.cloud.flow.AiApprovalNodeGuard"],
-      "boot": ["com.mugsun.boot.ai.flow.AiApprovalNodeListener", "com.mugsun.boot.system.service.MugsunFlowListener"],
-      "tests": ["AiApprovalNodeGateTest", "AiApprovalNodeGuardTest"]
-    },
     {
       "title": "监控接口谁能访问",
       "boot_side": "只开放健康检查、基本信息、指标这几个监控接口，哪些要登录、要什么权限由 `ActuatorAuthFilter` 判断。",
