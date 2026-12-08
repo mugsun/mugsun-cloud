@@ -3,6 +3,7 @@ package com.mugsun.cloud.api.user;
 import com.mugsun.boot.auth.spi.AuthAccount;
 import com.mugsun.boot.auth.spi.AuthAccountPort;
 import com.mugsun.boot.auth.spi.OpenUserSummary;
+import com.mugsun.cloud.common.inner.InnerTenantScope;
 
 import java.util.Collection;
 import java.util.List;
@@ -10,6 +11,8 @@ import java.util.Map;
 
 /**
  * 认证账号端口远程实现：auth 服务经内部签名接口读写 system 用户账号，不直连 sys_user 表。
+ * <p>登录、注册、改密、找回密码等忽略租户过滤的方法显式在 {@link InnerTenantScope#ALL} 下发起调用，
+ * 避免未登录请求缺少会话租户时触发本地租户守卫；开放接口列表/计数透传当前 OAuth 令牌租户。
  */
 public class RemoteAuthAccountPort implements AuthAccountPort {
 
@@ -24,7 +27,8 @@ public class RemoteAuthAccountPort implements AuthAccountPort {
 		if (tenantId == null || username == null) {
 			return null;
 		}
-		return exchange.findByTenantAndUsername(tenantId, username);
+		return InnerTenantScope.execute(InnerTenantScope.ALL,
+			() -> exchange.findByTenantAndUsername(tenantId, username));
 	}
 
 	@Override
@@ -32,7 +36,7 @@ public class RemoteAuthAccountPort implements AuthAccountPort {
 		if (userId == null) {
 			return null;
 		}
-		return exchange.findAuthById(userId);
+		return InnerTenantScope.execute(InnerTenantScope.ALL, () -> exchange.findAuthById(userId));
 	}
 
 	@Override
@@ -40,7 +44,7 @@ public class RemoteAuthAccountPort implements AuthAccountPort {
 		if (phone == null || phone.isBlank()) {
 			return null;
 		}
-		return exchange.findLatestByPhone(phone);
+		return InnerTenantScope.execute(InnerTenantScope.ALL, () -> exchange.findLatestByPhone(phone));
 	}
 
 	@Override
@@ -48,7 +52,8 @@ public class RemoteAuthAccountPort implements AuthAccountPort {
 		if (userIds == null || userIds.isEmpty()) {
 			return Map.of();
 		}
-		Map<Long, AuthAccount> result = exchange.findAuthByIdsIgnoreTenant(userIds);
+		Map<Long, AuthAccount> result = InnerTenantScope.execute(InnerTenantScope.ALL,
+			() -> exchange.findAuthByIdsIgnoreTenant(userIds));
 		return result == null ? Map.of() : result;
 	}
 
@@ -57,21 +62,23 @@ public class RemoteAuthAccountPort implements AuthAccountPort {
 		if (tenantId == null || username == null) {
 			return false;
 		}
-		UserInnerExchange.FlagResponse resp = exchange.existsByTenantAndUsername(tenantId, username);
+		UserInnerExchange.FlagResponse resp = InnerTenantScope.execute(InnerTenantScope.ALL,
+			() -> exchange.existsByTenantAndUsername(tenantId, username));
 		return resp != null && resp.value();
 	}
 
 	@Override
 	public Long registerUserWithRole(String tenantId, String username, String nickname,
 									 String encodedPassword, String phone, String roleCode) {
-		UserInnerExchange.IdResponse resp = exchange.registerUserWithRole(
-			tenantId, username, nickname, encodedPassword, phone, roleCode);
+		UserInnerExchange.IdResponse resp = InnerTenantScope.execute(InnerTenantScope.ALL,
+			() -> exchange.registerUserWithRole(tenantId, username, nickname, encodedPassword, phone, roleCode));
 		return resp == null ? null : resp.id();
 	}
 
 	@Override
 	public AuthAccount createSocialUser(String tenantId, String username, String nickname, String encodedPassword) {
-		return exchange.createSocialUser(tenantId, username, nickname, encodedPassword);
+		return InnerTenantScope.execute(InnerTenantScope.ALL,
+			() -> exchange.createSocialUser(tenantId, username, nickname, encodedPassword));
 	}
 
 	@Override
@@ -79,7 +86,8 @@ public class RemoteAuthAccountPort implements AuthAccountPort {
 		if (userId == null) {
 			return false;
 		}
-		UserInnerExchange.FlagResponse resp = exchange.updateNickname(userId, nickname);
+		UserInnerExchange.FlagResponse resp = InnerTenantScope.execute(InnerTenantScope.ALL,
+			() -> exchange.updateNickname(userId, nickname));
 		return resp != null && resp.value();
 	}
 
@@ -88,7 +96,10 @@ public class RemoteAuthAccountPort implements AuthAccountPort {
 		if (userId == null) {
 			return;
 		}
-		exchange.updatePassword(userId, encodedPassword, mustChangePassword);
+		InnerTenantScope.execute(InnerTenantScope.ALL, () -> {
+			exchange.updatePassword(userId, encodedPassword, mustChangePassword);
+			return null;
+		});
 	}
 
 	@Override
@@ -96,7 +107,8 @@ public class RemoteAuthAccountPort implements AuthAccountPort {
 		if (userId == null) {
 			return null;
 		}
-		UserInnerExchange.TextResponse resp = exchange.findAvatarById(userId);
+		UserInnerExchange.TextResponse resp = InnerTenantScope.execute(InnerTenantScope.ALL,
+			() -> exchange.findAvatarById(userId));
 		return resp == null ? null : resp.value();
 	}
 

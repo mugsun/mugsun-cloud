@@ -9,6 +9,7 @@ import com.mugsun.boot.system.spi.UserOption;
 import com.mugsun.boot.system.spi.UserProfile;
 import com.mugsun.cloud.common.inner.InnerClient;
 import com.mugsun.cloud.common.inner.InnerPaths;
+import com.mugsun.cloud.common.inner.InnerTenantScope;
 import com.mugsun.cloud.rpc.InnerExchangeFactory;
 import com.mugsun.cloud.rpc.MugsunCloudRpcAutoConfiguration;
 import org.junit.jupiter.api.Test;
@@ -82,6 +83,23 @@ class UserApiTest {
 		assertThat(port.countOpenUsers()).isEqualTo(12L);
 		port.updatePassword(7L, "enc2", 0);
 		verify(client).call(eq("mugsun-system"), eq(InnerPaths.SYSTEM_AUTH_UPDATE_PASSWORD), any());
+	}
+
+	@Test
+	void authAccountAndOrgLookupBindInnerTenantScopeWithoutSession() {
+		InnerClient client = mock(InnerClient.class);
+		when(client.call(eq("mugsun-system"), eq(InnerPaths.SYSTEM_AUTH_BY_TENANT_USERNAME), any())).thenAnswer(inv -> {
+			assertThat(InnerTenantScope.currentTenant()).isEqualTo(InnerTenantScope.ALL);
+			return mapper.valueToTree(new AuthAccount(1L, "admin", "超管", "h", null, null, 1, "000000", 0));
+		});
+		when(client.call(eq("mugsun-system"), eq(InnerPaths.SYSTEM_ORG_ACTIVE_ADMINS), any())).thenAnswer(inv -> {
+			assertThat(InnerTenantScope.currentTenant()).isEqualTo("100001");
+			return mapper.valueToTree(List.of(1L));
+		});
+
+		UserInnerExchange exchange = new InnerExchangeFactory(client, mapper).create(UserInnerExchange.class, "mugsun-system");
+		assertThat(new RemoteAuthAccountPort(exchange).findByTenantAndUsername("000000", "admin").id()).isEqualTo(1L);
+		assertThat(new RemoteOrgDirectoryPort(exchange).findActiveAdminUserIds("100001")).containsExactly(1L);
 	}
 
 	@Test
