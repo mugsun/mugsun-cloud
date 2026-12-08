@@ -18,11 +18,10 @@
     "commonClasses": [
       "datasource.JdbcUrlMasker",
       "datasource.TenantDataSourceRegistry",
-      "datasource.TenantDatasourceService",
       "datasource.TenantRouted",
       "datasource.TenantRoutedAspect",
-      "datasource.entity.SysTenantDatasource",
-      "datasource.mapper.SysTenantDatasourceMapper",
+      "datasource.spi.**",
+      "system.spi.**",
       "auth.MugsunStpInterface",
       "auth.IpRegionService",
       "auth.IpRegionProperties",
@@ -79,14 +78,22 @@
       "log.UsualLogService",
       "captcha.CaptchaType",
       "app.AppUserReader",
-      "ai.flow.AiApprovalConstants"
+      "ai.flow.AiApprovalConstants",
+      "system.mapper.SysDeptMapper",
+      "system.mapper.SysRoleMapper",
+      "system.mapper.SysUserRoleMapper"
     ],
     "commonControllers": [
       "controller.PingController"
     ],
     "systemClasses": [
       "config.DataInitializer",
-      "config.*SchemaRunner"
+      "config.*SchemaRunner",
+      "security.entity.SysPasswordLog",
+      "security.mapper.SysPasswordLogMapper",
+      "tenant.TenantPackageService",
+      "tenant.entity.SysTenantPackage",
+      "tenant.mapper.SysTenantPackageMapper"
     ],
     "services": [
       {

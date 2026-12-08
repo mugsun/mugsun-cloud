@@ -1,6 +1,6 @@
 package com.mugsun.cloud.common.sync;
 
-import com.mugsun.boot.datasource.entity.SysTenantDatasource;
+import com.mugsun.boot.datasource.spi.TenantDatasourceConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,11 +38,11 @@ public class TenantDataSourceSync {
 
 	private static final Logger log = LoggerFactory.getLogger(TenantDataSourceSync.class);
 
-	private final Supplier<List<SysTenantDatasource>> enabledConfigs;
+	private final Supplier<List<TenantDatasourceConfig>> enabledConfigs;
 
 	private final Predicate<String> registered;
 
-	private final Consumer<SysTenantDatasource> register;
+	private final Consumer<TenantDatasourceConfig> register;
 
 	private final Consumer<String> unregister;
 
@@ -61,8 +61,8 @@ public class TenantDataSourceSync {
 	 * @param register       注册或重建某个租户的数据源，连不上时抛异常
 	 * @param unregister     注销某个租户的数据源，该租户改回主库
 	 */
-	public TenantDataSourceSync(Supplier<List<SysTenantDatasource>> enabledConfigs, Predicate<String> registered,
-								Consumer<SysTenantDatasource> register, Consumer<String> unregister) {
+	public TenantDataSourceSync(Supplier<List<TenantDatasourceConfig>> enabledConfigs, Predicate<String> registered,
+								Consumer<TenantDatasourceConfig> register, Consumer<String> unregister) {
 		this.enabledConfigs = enabledConfigs;
 		this.registered = registered;
 		this.register = register;
@@ -71,14 +71,14 @@ public class TenantDataSourceSync {
 
 	/** 比较一轮。返回这一轮改动了几个租户的数据源（注册成功的加上注销的）。 */
 	public synchronized int run() {
-		Map<String, SysTenantDatasource> wanted = new LinkedHashMap<>();
-		for (SysTenantDatasource config : enabledConfigs.get()) {
-			if (config != null && config.getTenantCode() != null) {
-				wanted.put(config.getTenantCode(), config);
+		Map<String, TenantDatasourceConfig> wanted = new LinkedHashMap<>();
+		for (TenantDatasourceConfig config : enabledConfigs.get()) {
+			if (config != null && config.tenantCode() != null) {
+				wanted.put(config.tenantCode(), config);
 			}
 		}
 		int changed = 0;
-		for (Map.Entry<String, SysTenantDatasource> entry : wanted.entrySet()) {
+		for (Map.Entry<String, TenantDatasourceConfig> entry : wanted.entrySet()) {
 			String tenant = entry.getKey();
 			String print = fingerprint(entry.getValue());
 			boolean live = registered.test(tenant);
@@ -133,11 +133,11 @@ public class TenantDataSourceSync {
 	 * 本进程里别处（system 的控制器）注册或重建某个租户的数据源时，经这里执行：和定时比较互斥，
 	 * 成功后记下连接池是按这份配置建的。注册失败时异常原样抛出，记录不变。
 	 */
-	public synchronized Object registerExclusively(SysTenantDatasource config, Call call) throws Throwable {
+	public synchronized Object registerExclusively(TenantDatasourceConfig config, Call call) throws Throwable {
 		Object result = call.proceed();
-		if (config != null && config.getTenantCode() != null) {
-			applied.put(config.getTenantCode(), fingerprint(config));
-			failed.remove(config.getTenantCode());
+		if (config != null && config.tenantCode() != null) {
+			applied.put(config.tenantCode(), fingerprint(config));
+			failed.remove(config.tenantCode());
 		}
 		return result;
 	}

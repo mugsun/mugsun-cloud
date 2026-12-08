@@ -63,6 +63,57 @@ public final class InnerPaths {
 	/** log 服务提供：按保留天数清理过期日志并回写锚点，给 job 定时任务服务用 */
 	public static final String LOG_CLEAN = "/inner/log/clean";
 
+	/** system 服务提供：按用户编号查询菜单权限码列表，给各业务服务 Sa-Token 鉴权用 */
+	public static final String SYSTEM_AUTH_PERMISSIONS = "/inner/system/auth/permissions";
+
+	/** system 服务提供：按用户编号查询角色编码列表，给各业务服务 Sa-Token 鉴权用 */
+	public static final String SYSTEM_AUTH_ROLES = "/inner/system/auth/roles";
+
+	/** system 服务提供：按用户编号预解析数据权限范围与关联部门/子树，给各业务服务 DataScopeAspect 用 */
+	public static final String SYSTEM_DATA_SCOPE_USER = "/inner/system/datascope/user";
+
+	/** system 服务提供：拉取启用中的受控表数据权限规则清单，给各业务服务 DataScopeRuleLoader 用 */
+	public static final String SYSTEM_DATA_SCOPE_RULES = "/inner/system/datascope/rules";
+
+	/** system 服务提供：拉取启用中的接口权限规则及角色授权全量快照，给各业务服务 ApiScopeRuleLoader 用 */
+	public static final String SYSTEM_API_SCOPE_SNAPSHOT = "/inner/system/apiscope/snapshot";
+
+	/** system 服务提供：按租户编号查询租户核心元数据快照，给各业务服务租户守卫与验证码门控用 */
+	public static final String SYSTEM_TENANT_BY_CODE = "/inner/system/tenant/by-code";
+
+	/** system 服务提供：判断指定编号的未删除租户是否存在，给写入前校验用 */
+	public static final String SYSTEM_TENANT_EXISTS = "/inner/system/tenant/exists";
+
+	/** system 服务提供：查询套餐允许的前端路由 name 集合，给租户套餐门控用 */
+	public static final String SYSTEM_TENANT_PACKAGE_KEYS = "/inner/system/tenant/package-keys";
+
+	/** system 服务提供：统计指定租户下活跃用户数，给租户账号配额校验用 */
+	public static final String SYSTEM_TENANT_USER_COUNT = "/inner/system/tenant/user-count";
+
+	/** system 服务提供：拉取全平台租户「编号→名称」映射，给统计图表标签展示用 */
+	public static final String SYSTEM_TENANT_NAMES = "/inner/system/tenant/names";
+
+	/** system 服务提供：按键读取系统参数值，给各业务服务 ParamService 用 */
+	public static final String SYSTEM_PARAM_GET = "/inner/system/param/get";
+
+	/** system 服务提供：按键写入或更新系统参数值，给日志链锚点等运行期状态落参用 */
+	public static final String SYSTEM_PARAM_UPSERT = "/inner/system/param/upsert";
+
+	/** system 服务提供：查询用户是否仍须强制改密，给强制改密拦截器用 */
+	public static final String SYSTEM_PASSWORD_MUST_CHANGE = "/inner/system/password/must-change";
+
+	/** system 服务提供：查询用户最近若干次历史密码密文，给登录与改密服务防重校验用 */
+	public static final String SYSTEM_PASSWORD_RECENT = "/inner/system/password/recent";
+
+	/** system 服务提供：记录一条用户历史密码密文，给改密服务用 */
+	public static final String SYSTEM_PASSWORD_RECORD = "/inner/system/password/record";
+
+	/** system 服务提供：查询用户最近一次改密时间，给口令到期策略判定用 */
+	public static final String SYSTEM_PASSWORD_LATEST_TIME = "/inner/system/password/latest-time";
+
+	/** system 服务提供：拉取全部启用中的租户独立数据源配置，给各服务动态数据源注册与同步用 */
+	public static final String SYSTEM_TENANT_DATASOURCES = "/inner/system/tenant/datasources";
+
 	private InnerPaths() {
 	}
 }

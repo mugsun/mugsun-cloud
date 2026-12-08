@@ -2,11 +2,11 @@ package com.mugsun.cloud.common.sync;
 
 import com.mugsun.boot.config.ApiScopeRuleLoader;
 import com.mugsun.boot.config.DataScopeRuleLoader;
+import com.mugsun.boot.datascope.spi.DataScopeLookupPort;
 import com.mugsun.boot.datasource.TenantDataSourceRegistry;
-import com.mugsun.boot.datasource.entity.SysTenantDatasource;
-import com.mugsun.boot.datasource.mapper.SysTenantDatasourceMapper;
-import com.mugsun.boot.system.service.ApiScopeService;
-import com.mugsun.boot.system.service.DataScopeService;
+import com.mugsun.boot.datasource.spi.TenantDatasourceConfig;
+import com.mugsun.boot.datasource.spi.TenantDatasourceLookupPort;
+import com.mugsun.boot.security.spi.ApiScopeLookupPort;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
@@ -38,12 +38,12 @@ class SharedStateChangeAspectTest {
 
 	private final SharedStateVersion version = mock(SharedStateVersion.class);
 
-	private final DataScopeRuleLoader dataScopeRules = advised(new DataScopeRuleLoader(mock(DataScopeService.class)));
+	private final DataScopeRuleLoader dataScopeRules = advised(new DataScopeRuleLoader(mock(DataScopeLookupPort.class)));
 
-	private final ApiScopeRuleLoader apiScopeRules = advised(new ApiScopeRuleLoader(mock(ApiScopeService.class)));
+	private final ApiScopeRuleLoader apiScopeRules = advised(new ApiScopeRuleLoader(mock(ApiScopeLookupPort.class)));
 
 	private final TenantDataSourceRegistry registry = advised(
-		new TenantDataSourceRegistry(mock(DataSource.class), mock(SysTenantDatasourceMapper.class)));
+		new TenantDataSourceRegistry(mock(DataSource.class), mock(TenantDatasourceLookupPort.class)));
 
 	private <T> T advised(T target) {
 		AspectJProxyFactory factory = new AspectJProxyFactory(target);
@@ -126,8 +126,8 @@ class SharedStateChangeAspectTest {
 
 	@Test
 	void notifiesEvenWhenTheCallFails() {
-		DataScopeService broken = mock(DataScopeService.class);
-		when(broken.listEnabled()).thenThrow(new IllegalStateException("库连不上"));
+		DataScopeLookupPort broken = mock(DataScopeLookupPort.class);
+		when(broken.listEnabledRules()).thenThrow(new IllegalStateException("库连不上"));
 		DataScopeRuleLoader loader = advised(new DataScopeRuleLoader(broken));
 
 		assertThatThrownBy(loader::reload).isInstanceOf(IllegalStateException.class);
@@ -141,11 +141,11 @@ class SharedStateChangeAspectTest {
 		// 同步任务拿到的也是套了切面的加载器和注册表：它跟着别的实例重新加载，不能又通知一遍，否则各实例会没完没了地互相通知
 		Set<String> live = new HashSet<>();
 		TenantDataSourceSync dataSources = new TenantDataSourceSync(
-			() -> live.isEmpty() ? List.of(config("t1")) : List.<SysTenantDatasource>of(),
+			() -> live.isEmpty() ? List.of(config("t1")) : List.<TenantDatasourceConfig>of(),
 			live::contains,
 			config -> {
 				registry.register(config);
-				live.add(config.getTenantCode());
+				live.add(config.tenantCode());
 			},
 			tenant -> {
 				registry.unregister(tenant);
@@ -161,12 +161,7 @@ class SharedStateChangeAspectTest {
 		verify(version, never()).bump();
 	}
 
-	private static SysTenantDatasource config(String tenant) {
-		SysTenantDatasource config = new SysTenantDatasource();
-		config.setTenantCode(tenant);
-		config.setDsUrl("jdbc:postgresql://db1/app");
-		config.setDsUsername("app");
-		config.setStatus(1);
-		return config;
+	private static TenantDatasourceConfig config(String tenant) {
+		return new TenantDatasourceConfig(tenant, 1, "jdbc:postgresql://db1/app", "app", null, null);
 	}
 }

@@ -2,7 +2,7 @@ package com.mugsun.cloud.common.sync;
 
 import com.mugsun.boot.config.ApiScopeRuleLoader;
 import com.mugsun.boot.config.DataScopeRuleLoader;
-import com.mugsun.boot.datasource.entity.SysTenantDatasource;
+import com.mugsun.boot.datasource.spi.TenantDatasourceConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.availability.AvailabilityChangeEvent;
 import org.springframework.boot.availability.ReadinessState;
@@ -42,7 +42,7 @@ class SharedStateSyncTaskTest {
 	private final TenantDataSourceSync dataSources = new TenantDataSourceSync(
 		() -> {
 			dataSourceRuns.incrementAndGet();
-			return List.<SysTenantDatasource>of();
+			return List.<TenantDatasourceConfig>of();
 		},
 		tenant -> false,
 		config -> {

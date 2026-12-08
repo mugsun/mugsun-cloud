@@ -19,6 +19,10 @@
 		</dependency>
 		<dependency>
 			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-cloud-scope-api</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-cloud-log-api</artifactId>
 		</dependency>
 		<!-- 读表结构、渲染代码模板用的库：只有代码生成用，所以从 system 挪到了这里 -->

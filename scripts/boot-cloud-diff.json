@@ -155,6 +155,62 @@
       "why": "单体版里 LogCleanJob 直接删日志表并回写操作日志哈希链截断锚点；微服务版里定时任务在 job 服务，日志表在 log 服务。",
       "same": "job 服务按平台全租户作用域同步调用 log 服务的清理内部端点，那边执行单体版同一份 LocalLogCleanPort 并返回各表清理条数。",
       "tests": ["RemoteLogSinksTest", "LogApiAutoConfigurationTest", "LogIngestEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.scope.RemotePermissionLookupPort": {
+      "title": "业务服务远程查询用户权限码与角色编码",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.scope.ScopeInnerExchange", "com.mugsun.cloud.system.GovernanceEndpoints"],
+      "why": "单体版里 MugsunStpInterface 直接查用户角色与菜单权限表；微服务版里权限表归 system 服务，其余服务不直接查权限关联表。",
+      "same": "非 system 服务通过内部接口向 system 查询用户权限码与角色编码，结果做短 TTL 本地缓存并随共享状态变更即时失效；system 服务内本地实现自动生效，无本机回环。",
+      "tests": ["RemoteScopePortsTest", "ScopeApiAutoConfigurationTest", "GovernanceEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.scope.RemoteDataScopeLookupPort": {
+      "title": "业务服务远程查询用户数据权限与受控表规则",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.scope.ScopeInnerExchange", "com.mugsun.cloud.system.GovernanceEndpoints"],
+      "why": "单体版里 DataScopeAspect 与 DataScopeRuleLoader 直接查角色、部门、数据权限规则表；微服务版里规则与组织归 system 服务。",
+      "same": "非 system 服务经内部接口向 system 拉取受控表规则并预解析用户数据范围（用户范围做短 TTL 本地缓存并随共享状态变更失效），system 服务内仍走本地查库实现。",
+      "tests": ["RemoteScopePortsTest", "ScopeApiAutoConfigurationTest", "GovernanceEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.scope.RemoteApiScopeLookupPort": {
+      "title": "业务服务远程拉取接口权限规则快照",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.scope.ScopeInnerExchange", "com.mugsun.cloud.system.GovernanceEndpoints"],
+      "why": "单体版里 ApiScopeRuleLoader 直接查接口权限与角色授权表；微服务版里接口权限表归 system 服务。",
+      "same": "非 system 服务启动及共享状态变更时向 system 拉取完整快照并原子替换本地内存索引，查询期零网络开销。",
+      "tests": ["RemoteScopePortsTest", "ScopeApiAutoConfigurationTest", "GovernanceEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.scope.RemoteTenantLookupPort": {
+      "title": "业务服务远程查询租户与套餐元数据",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.scope.ScopeInnerExchange", "com.mugsun.cloud.system.GovernanceEndpoints"],
+      "why": "单体版里 TenantValidator 与 TenantNames 直接查 sys_tenant 与 sys_tenant_package；微服务版里租户表归 system 服务。",
+      "same": "非 system 服务经内部接口向 system 查询租户快照、套餐路由集合、活跃用户数与租户名称映射，仍复用 TenantValidator 的 60 秒本地缓存与集群失效同步。",
+      "tests": ["RemoteScopePortsTest", "ScopeApiAutoConfigurationTest", "GovernanceEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.scope.RemoteParamLookupPort": {
+      "title": "业务服务远程读写系统全局参数",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.scope.ScopeInnerExchange", "com.mugsun.cloud.system.GovernanceEndpoints"],
+      "why": "单体版里 ParamService 直接读写 sys_param；微服务版里参数表归 system 服务，其余服务不再持有 SysParamMapper。",
+      "same": "非 system 服务经内部接口向 system 读写参数，仍由 ParamService 两级缓存（JetCache BOTH+syncLocal）承载高频读；写参数经 system 落库并广播失效。",
+      "tests": ["RemoteScopePortsTest", "ScopeApiAutoConfigurationTest", "GovernanceEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.scope.RemotePasswordPolicyPort": {
+      "title": "业务服务远程校验须改密状态与历史密码",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.scope.ScopeInnerExchange", "com.mugsun.cloud.system.GovernanceEndpoints"],
+      "why": "单体版里强制改密拦截器与安全策略服务直接读写用户改密标记和密码历史表；微服务版里这些表归 system 服务。",
+      "same": "非 system 服务经内部接口向 system 查询须改密标记（命中后写入 Sa-Token 会话）、历史密码密文与最近改密时间，行为与单体版一致。",
+      "tests": ["RemoteScopePortsTest", "ScopeApiAutoConfigurationTest", "GovernanceEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.scope.RemoteTenantDatasourceLookupPort": {
+      "title": "业务服务远程拉取租户独立数据源配置",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.scope.ScopeInnerExchange", "com.mugsun.cloud.system.GovernanceEndpoints"],
+      "why": "单体版里 TenantDataSourceRegistry 与 SharedStateSyncTask 直接读 sys_tenant_datasource；微服务版里数据源配置表归 system 服务。",
+      "same": "非 system 服务在启动与共享状态变更时向 system 拉取启用中的租户数据源配置并动态维护本地 Hikari 连接池；存量明文密码回填仅在 system 服务本地执行一次。",
+      "tests": ["RemoteScopePortsTest", "ScopeApiAutoConfigurationTest", "GovernanceEndpointsTest"]
     }
   },
   "differs": [
@@ -194,6 +250,7 @@
     "mugsun-cloud-ops-api/mugsun-cloud-log-api": "日志服务给别的服务调用的那一层：通过有界虚拟线程异步投递六类日志到日志服务，并同步转发过期日志清理；日志服务内自动让位避免回环。",
     "mugsun-cloud-service-api/mugsun-cloud-desk-api": "工作台服务给别的服务调用的那一层：把取首页要的公告、按标题找公告转给工作台服务的类，和两端约好的字段名。",
     "mugsun-cloud-service-api/mugsun-cloud-system-api": "system 服务给业务微服务调用的那一层：按编号查用户非敏感摘要、按字典编码查字典项，带降级重载。",
+    "mugsun-cloud-service-api/mugsun-cloud-scope-api": "核心治理端口远程层：为非 system 微服务自动注入权限、数据权限、接口权限、租户、系统参数、密码策略与租户数据源七类远程实现；system 服务内自动让位。",
     "examples/mugsun-cloud-biz-template": "独立业务微服务扩展模板：演示外部业务服务接入 Nacos、网关、权限、多租户与 system-api 内部调用。"
   }
 }

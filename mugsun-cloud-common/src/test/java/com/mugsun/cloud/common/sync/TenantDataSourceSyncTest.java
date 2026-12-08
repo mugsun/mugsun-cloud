@@ -1,6 +1,6 @@
 package com.mugsun.cloud.common.sync;
 
-import com.mugsun.boot.datasource.entity.SysTenantDatasource;
+import com.mugsun.boot.datasource.spi.TenantDatasourceConfig;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -26,7 +26,7 @@ class TenantDataSourceSyncTest {
 
 	private final List<String> unregistered = new ArrayList<>();
 
-	private List<SysTenantDatasource> rows = new ArrayList<>();
+	private List<TenantDatasourceConfig> rows = new ArrayList<>();
 
 	private RuntimeException registerError;
 
@@ -36,12 +36,12 @@ class TenantDataSourceSyncTest {
 		() -> rows,
 		live::contains,
 		config -> {
-			registered.add(config.getTenantCode());
+			registered.add(config.tenantCode());
 			if (registerError != null) {
 				throw registerError;
 			}
 			if (registerTakesEffect) {
-				live.add(config.getTenantCode());
+				live.add(config.tenantCode());
 			}
 		},
 		tenant -> {
@@ -85,13 +85,11 @@ class TenantDataSourceSyncTest {
 	@Test
 	void changedPasswordAloneCountsAsChange() {
 		live.add("t1");
-		SysTenantDatasource before = config("t1", "jdbc:postgresql://db1/app");
-		before.setDsPassword("old");
+		TenantDatasourceConfig before = config("t1", "jdbc:postgresql://db1/app", "old");
 		rows = List.of(before);
 		sync.run();
 
-		SysTenantDatasource after = config("t1", "jdbc:postgresql://db1/app");
-		after.setDsPassword("new");
+		TenantDatasourceConfig after = config("t1", "jdbc:postgresql://db1/app", "new");
 		rows = List.of(after);
 		assertThat(sync.run()).isEqualTo(1);
 	}
@@ -180,7 +178,7 @@ class TenantDataSourceSyncTest {
 		sync.run();
 
 		// 控制器保存以后按刚保存的配置注册：下一轮读到的是同一份，不用再建一次
-		SysTenantDatasource saved = config("t1", "jdbc:postgresql://db1/app");
+		TenantDatasourceConfig saved = config("t1", "jdbc:postgresql://db1/app");
 		sync.registerExclusively(saved, () -> live.add("t1"));
 		rows = List.of(config("t1", "jdbc:postgresql://db1/app"));
 
@@ -294,13 +292,12 @@ class TenantDataSourceSyncTest {
 		assertThat(TenantDataSourceSync.fingerprint(a)).isNotEqualTo(TenantDataSourceSync.fingerprint(b));
 	}
 
-	private static SysTenantDatasource config(String tenant, String url) {
-		SysTenantDatasource config = new SysTenantDatasource();
-		config.setTenantCode(tenant);
-		config.setDsUrl(url);
-		config.setDsUsername("app");
-		config.setStatus(1);
-		return config;
+	private static TenantDatasourceConfig config(String tenant, String url) {
+		return config(tenant, url, null);
+	}
+
+	private static TenantDatasourceConfig config(String tenant, String url, String password) {
+		return new TenantDatasourceConfig(tenant, 1, url, "app", password, null);
 	}
 
 	static class Parent {

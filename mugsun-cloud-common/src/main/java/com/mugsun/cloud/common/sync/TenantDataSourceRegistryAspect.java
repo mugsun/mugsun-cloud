@@ -1,6 +1,6 @@
 package com.mugsun.cloud.common.sync;
 
-import com.mugsun.boot.datasource.entity.SysTenantDatasource;
+import com.mugsun.boot.datasource.spi.TenantDatasourceConfig;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -36,7 +36,7 @@ public class TenantDataSourceRegistryAspect {
 	}
 
 	@Around("execution(* com.mugsun.boot.datasource.TenantDataSourceRegistry.register(..)) && args(config)")
-	public Object aroundRegister(ProceedingJoinPoint call, SysTenantDatasource config) throws Throwable {
+	public Object aroundRegister(ProceedingJoinPoint call, TenantDatasourceConfig config) throws Throwable {
 		return sync.registerExclusively(config, call::proceed);
 	}
 

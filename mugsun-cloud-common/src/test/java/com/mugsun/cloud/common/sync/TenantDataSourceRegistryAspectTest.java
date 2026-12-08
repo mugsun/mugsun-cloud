@@ -1,8 +1,8 @@
 package com.mugsun.cloud.common.sync;
 
 import com.mugsun.boot.datasource.TenantDataSourceRegistry;
-import com.mugsun.boot.datasource.entity.SysTenantDatasource;
-import com.mugsun.boot.datasource.mapper.SysTenantDatasourceMapper;
+import com.mugsun.boot.datasource.spi.TenantDatasourceConfig;
+import com.mugsun.boot.datasource.spi.TenantDatasourceLookupPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
@@ -28,12 +28,12 @@ class TenantDataSourceRegistryAspectTest {
 
 	private final List<String> registeredBySync = new ArrayList<>();
 
-	private List<SysTenantDatasource> rows = new ArrayList<>();
+	private List<TenantDatasourceConfig> rows = new ArrayList<>();
 
 	private final TenantDataSourceSync sync = new TenantDataSourceSync(
 		() -> rows,
 		live::contains,
-		config -> registeredBySync.add(config.getTenantCode()),
+		config -> registeredBySync.add(config.tenantCode()),
 		tenant -> {
 		});
 
@@ -41,7 +41,7 @@ class TenantDataSourceRegistryAspectTest {
 
 	@BeforeEach
 	void wrapRegistry() {
-		TenantDataSourceRegistry target = new TenantDataSourceRegistry(mock(DataSource.class), mock(SysTenantDatasourceMapper.class));
+		TenantDataSourceRegistry target = new TenantDataSourceRegistry(mock(DataSource.class), mock(TenantDatasourceLookupPort.class));
 		AspectJProxyFactory factory = new AspectJProxyFactory(target);
 		factory.setProxyTargetClass(true);
 		factory.addAspect(new TenantDataSourceRegistryAspect(sync));
@@ -52,7 +52,7 @@ class TenantDataSourceRegistryAspectTest {
 
 	@Test
 	void registerOnTheRegistryIsRecordedBySync() {
-		SysTenantDatasource saved = config("t1");
+		TenantDatasourceConfig saved = config("t1");
 		live.add("t1");
 		registry.register(saved);
 		rows = List.of(config("t1"));
@@ -75,12 +75,7 @@ class TenantDataSourceRegistryAspectTest {
 		assertThat(registeredBySync).containsExactly("t1");
 	}
 
-	private static SysTenantDatasource config(String tenant) {
-		SysTenantDatasource config = new SysTenantDatasource();
-		config.setTenantCode(tenant);
-		config.setDsUrl("jdbc:postgresql://db1/app");
-		config.setDsUsername("app");
-		config.setStatus(1);
-		return config;
+	private static TenantDatasourceConfig config(String tenant) {
+		return new TenantDatasourceConfig(tenant, 1, "jdbc:postgresql://db1/app", "app", null, null);
 	}
 }

@@ -8,12 +8,12 @@
 
 | | 是什么 | 现在有多少 |
 | --- | --- | --- |
-| 一 | 同一件事，两边各有一个实现 | 19 处 |
+| 一 | 同一件事，两边各有一个实现 | 26 处 |
 | 二 | 业务上两边做法不同 | 1 处 |
 | 三 | 单体版有、这边不带的类 | 1 个 |
-| 四 | 只有微服务版才有的类 | 125 个 |
+| 四 | 只有微服务版才有的类 | 127 个 |
 
-微服务版手写的类一共 162 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
+微服务版手写的类一共 173 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
 
 ## 这一页怎么保持是对的
 
@@ -41,7 +41,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 2. 第一节、第二节的每一处都有测试，名字列在各自下面。
 3. 同一组请求分别发给单体版和微服务版，逐个对比返回的结果：**还没有做**，排在各模块拆完以后。
 
-## 一、同一件事，两边各有一个实现（19 处）
+## 一、同一件事，两边各有一个实现（26 处）
 
 单体版里各模块在同一个进程里，互相直接调用。微服务版里它们在不同的服务里，所以同一个接口这边另写了一个实现。接口本身在同步来的代码里，两边用的是同一个。做法有两种：
 
@@ -256,6 +256,83 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 - 怎么保证一样：job 服务按平台全租户作用域同步调用 log 服务的清理内部端点，那边执行单体版同一份 LocalLogCleanPort 并返回各表清理条数。
 - 测试：`RemoteLogSinksTest`、`LogApiAutoConfigurationTest`、`LogIngestEndpointsTest`
 
+### 20. 业务服务远程查询用户权限码与角色编码
+
+- 接口：`security.spi.PermissionLookupPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.LocalPermissionLookupPort`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.scope.RemotePermissionLookupPort`（mugsun-cloud-scope-api）
+- 一起用到的手写类：`api.scope.ScopeInnerExchange`（mugsun-cloud-scope-api）、`system.GovernanceEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里 MugsunStpInterface 直接查用户角色与菜单权限表；微服务版里权限表归 system 服务，其余服务不直接查权限关联表。
+- 做法：转给对方服务
+- 怎么保证一样：非 system 服务通过内部接口向 system 查询用户权限码与角色编码，结果做短 TTL 本地缓存并随共享状态变更即时失效；system 服务内本地实现自动生效，无本机回环。
+- 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
+### 21. 业务服务远程查询用户数据权限与受控表规则
+
+- 接口：`datascope.spi.DataScopeLookupPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.LocalDataScopeLookupPort`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.scope.RemoteDataScopeLookupPort`（mugsun-cloud-scope-api）
+- 一起用到的手写类：`api.scope.ScopeInnerExchange`（mugsun-cloud-scope-api）、`system.GovernanceEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里 DataScopeAspect 与 DataScopeRuleLoader 直接查角色、部门、数据权限规则表；微服务版里规则与组织归 system 服务。
+- 做法：转给对方服务
+- 怎么保证一样：非 system 服务经内部接口向 system 拉取受控表规则并预解析用户数据范围（用户范围做短 TTL 本地缓存并随共享状态变更失效），system 服务内仍走本地查库实现。
+- 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
+### 22. 业务服务远程拉取接口权限规则快照
+
+- 接口：`security.spi.ApiScopeLookupPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.LocalApiScopeLookupPort`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.scope.RemoteApiScopeLookupPort`（mugsun-cloud-scope-api）
+- 一起用到的手写类：`api.scope.ScopeInnerExchange`（mugsun-cloud-scope-api）、`system.GovernanceEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里 ApiScopeRuleLoader 直接查接口权限与角色授权表；微服务版里接口权限表归 system 服务。
+- 做法：转给对方服务
+- 怎么保证一样：非 system 服务启动及共享状态变更时向 system 拉取完整快照并原子替换本地内存索引，查询期零网络开销。
+- 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
+### 23. 业务服务远程查询租户与套餐元数据
+
+- 接口：`tenant.spi.TenantLookupPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.LocalTenantLookupPort`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.scope.RemoteTenantLookupPort`（mugsun-cloud-scope-api）
+- 一起用到的手写类：`api.scope.ScopeInnerExchange`（mugsun-cloud-scope-api）、`system.GovernanceEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里 TenantValidator 与 TenantNames 直接查 sys_tenant 与 sys_tenant_package；微服务版里租户表归 system 服务。
+- 做法：转给对方服务
+- 怎么保证一样：非 system 服务经内部接口向 system 查询租户快照、套餐路由集合、活跃用户数与租户名称映射，仍复用 TenantValidator 的 60 秒本地缓存与集群失效同步。
+- 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
+### 24. 业务服务远程读写系统全局参数
+
+- 接口：`system.spi.ParamLookupPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.LocalParamLookupPort`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.scope.RemoteParamLookupPort`（mugsun-cloud-scope-api）
+- 一起用到的手写类：`api.scope.ScopeInnerExchange`（mugsun-cloud-scope-api）、`system.GovernanceEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里 ParamService 直接读写 sys_param；微服务版里参数表归 system 服务，其余服务不再持有 SysParamMapper。
+- 做法：转给对方服务
+- 怎么保证一样：非 system 服务经内部接口向 system 读写参数，仍由 ParamService 两级缓存（JetCache BOTH+syncLocal）承载高频读；写参数经 system 落库并广播失效。
+- 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
+### 25. 业务服务远程校验须改密状态与历史密码
+
+- 接口：`security.spi.PasswordPolicyPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.LocalPasswordPolicyPort`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.scope.RemotePasswordPolicyPort`（mugsun-cloud-scope-api）
+- 一起用到的手写类：`api.scope.ScopeInnerExchange`（mugsun-cloud-scope-api）、`system.GovernanceEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里强制改密拦截器与安全策略服务直接读写用户改密标记和密码历史表；微服务版里这些表归 system 服务。
+- 做法：转给对方服务
+- 怎么保证一样：非 system 服务经内部接口向 system 查询须改密标记（命中后写入 Sa-Token 会话）、历史密码密文与最近改密时间，行为与单体版一致。
+- 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
+### 26. 业务服务远程拉取租户独立数据源配置
+
+- 接口：`datasource.spi.TenantDatasourceLookupPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.LocalTenantDatasourceLookupPort`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.scope.RemoteTenantDatasourceLookupPort`（mugsun-cloud-scope-api）
+- 一起用到的手写类：`api.scope.ScopeInnerExchange`（mugsun-cloud-scope-api）、`system.GovernanceEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里 TenantDataSourceRegistry 与 SharedStateSyncTask 直接读 sys_tenant_datasource；微服务版里数据源配置表归 system 服务。
+- 做法：转给对方服务
+- 怎么保证一样：非 system 服务在启动与共享状态变更时向 system 拉取启用中的租户数据源配置并动态维护本地 Hikari 连接池；存量明文密码回填仅在 system 服务本地执行一次。
+- 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
 ## 二、业务上两边做法不同（1 处）
 
 同一个功能，用户在两个版本里看到的不一样。每一处都是暂时没法做成一样，原因写在下面。
@@ -277,7 +354,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 
 另外有两样也不同步：单体版的打包模块 `mugsun-boot-server`（只有 pom 和测试），和各模块的测试代码。业务测试在 mugsun-boot 里跑。
 
-## 四、只有微服务版才有的类（125 个）
+## 四、只有微服务版才有的类（127 个）
 
 单体版是一个进程，用不着这些。每个类后面的话是它类注释的第一句。
 
@@ -329,7 +406,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `MugsunCloudRpcAutoConfiguration`：内部通信内核自动配置：当容器存在 `InnerClient` 时自动注册 `InnerExchangeFactory`。
   - `TypedInnerEndpoint`：强类型内部接口适配器：把 `InnerCall` 的 `JsonNode` 请求体自动反序列化为强类型请求对象（如 Java `record`），让被调服务端写一个 `InnerEndpoint` 只需数行代码，告别手工拆字段。
 
-### mugsun-cloud-common（17 个）
+### mugsun-cloud-common（18 个）
 
 各服务都带的公共层里手写的部分：查询超时拦截、机器号、几个实例之间同步内存里的状态、启动和停止的顺序、业务租户上下文桥接。
 
@@ -351,6 +428,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `StartupLock`：同一个服务的几个实例同时启动时，让「启动时改表结构、写初始数据」这一段一个一个来。
 - `common.sync`
   - `SharedStateChangeAspect`：本实例上有人改了数据权限规则、接口权限规则和角色授权、租户独立数据源、租户或套餐时，通知其它实例重新加载。
+  - `SharedStateListener`：共享治理状态变更监听器：当 `SharedStateSyncTask` 检测到集群版本变化或触发兜底刷新时回调，供远程权限、数据权限等本地短缓存即时失效。
   - `SharedStateSyncTask`：让本实例内存里的四样东西跟上库里的改动：数据权限规则、接口权限规则和角色授权、租户独立数据源，还有缓存的租户和套餐（见 `TenantCacheSync`：这一样不是重新加载，是把缓存清掉，下一次用到时再查库）。
   - `SharedStateVersion`：共享状态的版本：Redis 里的一个值，所有服务的所有实例读写的是同一个。
   - `TenantCacheSync`：让本实例缓存的租户和套餐跟上别的实例上的改动。
@@ -552,6 +630,13 @@ system 服务给业务微服务调用的那一层：按编号查用户非敏感�
   - `SystemApiAutoConfiguration`：依赖了 system-api 的服务自动得到声明式 `SystemInnerExchange` 与 `SystemApiClient`，零数据库依赖。
   - `SystemApiClient`：业务微服务向 system 服务查询用户摘要与字典项的远程客户端，底层委托声明式 `SystemInnerExchange` 代理执行。
   - `SystemInnerExchange`：system 服务声明式内部调用契约：基于 `InnerExchange` 自动完成参数序列化、HMAC 验签与强类型反序列化。
+
+### mugsun-cloud-scope-api（1 个）
+
+核心治理端口远程层：为非 system 微服务自动注入权限、数据权限、接口权限、租户、系统参数、密码策略与租户数据源七类远程实现；system 服务内自动让位。
+
+- `api.scope`
+  - `ScopeApiAutoConfiguration`：核心治理端口远程自动配置：非 system 微服务自动注入七类远程实现； system 服务内已有本地查库实现，按 `ConditionalOnMissingBean` 自动让位，零本机 HTTP 回环。
 
 ### mugsun-cloud-biz-template（2 个）
 

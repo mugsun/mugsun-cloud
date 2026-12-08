@@ -3,12 +3,11 @@ package com.mugsun.cloud.common.sync;
 import com.mugsun.boot.config.ApiScopeRuleLoader;
 import com.mugsun.boot.config.DataScopeRuleLoader;
 import com.mugsun.boot.datasource.TenantDataSourceRegistry;
-import com.mugsun.boot.datasource.mapper.SysTenantDatasourceMapper;
-import com.mugsun.boot.tenant.TenantContext;
-import com.mybatisflex.core.query.QueryWrapper;
+import com.mugsun.boot.datasource.spi.TenantDatasourceLookupPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -108,18 +107,24 @@ public class SharedStateSyncTask implements DisposableBean {
 
 	@Autowired
 	public SharedStateSyncTask(DataScopeRuleLoader dataScopeRuleLoader, ApiScopeRuleLoader apiScopeRuleLoader,
-							   TenantDataSourceRegistry registry, SysTenantDatasourceMapper datasourceMapper,
+							   TenantDataSourceRegistry registry, TenantDatasourceLookupPort datasourceLookup,
 							   TenantCacheSync tenantCacheSync, SharedStateVersion version,
+							   ObjectProvider<SharedStateListener> listeners,
 							   @Value("${mugsun.cloud.sync.interval-ms:30000}") long intervalMs,
 							   @Value("${mugsun.cloud.sync.check-interval-ms:1000}") long checkIntervalMs) {
 		this(dataScopeRuleLoader, apiScopeRuleLoader,
-			// 启用中的配置：和 TenantDataSourceRegistry.loadAll() 用同一个条件
+			// 启用中的配置：和 TenantDataSourceRegistry.loadAll() 走同一端口
 			new TenantDataSourceSync(
-				() -> TenantContext.ignore(() -> datasourceMapper.selectListByQuery(QueryWrapper.create().eq("status", 1))),
+				datasourceLookup::listEnabled,
 				tenant -> !TenantDataSourceRegistry.DEFAULT_KEY.equals(registry.resolveDsKey(tenant)),
 				registry::register,
 				registry::unregister),
-			tenantCacheSync::evictAll, version::current, intervalMs, checkIntervalMs, System::nanoTime);
+			() -> {
+				tenantCacheSync.evictAll();
+				if (listeners != null) {
+					listeners.orderedStream().forEach(SharedStateListener::onSharedStateChanged);
+				}
+			}, version::current, intervalMs, checkIntervalMs, System::nanoTime);
 	}
 
 	/** 单测用：不关心租户缓存的 */
@@ -152,7 +157,7 @@ public class SharedStateSyncTask implements DisposableBean {
 	 * 当前线程是不是正在这里重新加载。{@link SharedStateChangeAspect} 靠它区分「本实例跟着别人重新加载」和「本实例上有人改了东西」，
 	 * 前一种不能再通知出去。
 	 */
-	static boolean isSyncing() {
+	public static boolean isSyncing() {
 		return SYNCING.get() != null;
 	}
 

@@ -2,16 +2,12 @@ package com.mugsun.cloud.common.sync;
 
 import com.mugsun.boot.config.ApiScopeRuleLoader;
 import com.mugsun.boot.config.DataScopeRuleLoader;
-import com.mugsun.boot.datasource.entity.SysTenantDatasource;
-import com.mugsun.boot.system.entity.SysTenant;
-import com.mugsun.boot.system.mapper.SysTenantMapper;
-import com.mugsun.boot.system.mapper.SysUserMapper;
+import com.mugsun.boot.datasource.spi.TenantDatasourceConfig;
 import com.mugsun.boot.tenant.TenantValidator;
-import com.mugsun.boot.tenant.entity.SysTenantPackage;
-import com.mugsun.boot.tenant.mapper.SysTenantPackageMapper;
+import com.mugsun.boot.tenant.spi.TenantLookupPort;
+import com.mugsun.boot.tenant.spi.TenantSnapshot;
 import com.mugsun.core.lock.client.LocalLockClient;
 import com.mugsun.core.lock.template.LockTemplate;
-import com.mybatisflex.core.query.QueryWrapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -19,10 +15,11 @@ import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -39,9 +36,7 @@ class TenantCacheSyncTest {
 
 	private static final long PACKAGE_ID = 7L;
 
-	private final SysTenantMapper tenantMapper = mock(SysTenantMapper.class);
-
-	private final SysTenantPackageMapper packageMapper = mock(SysTenantPackageMapper.class);
+	private final TenantLookupPort tenantLookup = mock(TenantLookupPort.class);
 
 	private final SharedStateVersion version = mock(SharedStateVersion.class);
 
@@ -49,8 +44,8 @@ class TenantCacheSyncTest {
 
 	private final TenantCacheSync sync = new TenantCacheSync(beans.getBeanProvider(TenantValidator.class));
 
-	private final TenantValidator validator = advised(new TenantValidator(tenantMapper, packageMapper,
-		mock(SysUserMapper.class), new LockTemplate(new LocalLockClient())));
+	private final TenantValidator validator = advised(new TenantValidator(tenantLookup,
+		new LockTemplate(new LocalLockClient())));
 
 	TenantCacheSyncTest() {
 		beans.registerSingleton("tenantValidator", validator);
@@ -65,26 +60,20 @@ class TenantCacheSyncTest {
 		return factory.getProxy();
 	}
 
-	private void inDatabase(SysTenant tenant) {
-		when(tenantMapper.selectOneByQuery(any(QueryWrapper.class))).thenReturn(tenant);
+	private void inDatabase(TenantSnapshot tenant) {
+		when(tenantLookup.findByCode(anyString())).thenReturn(tenant);
 	}
 
-	private void inDatabase(SysTenantPackage tenantPackage) {
-		when(packageMapper.selectOneById(PACKAGE_ID)).thenReturn(tenantPackage);
+	private void inDatabase(Set<String> menuKeys) {
+		when(tenantLookup.findPackageMenuKeys(PACKAGE_ID)).thenReturn(menuKeys);
 	}
 
-	private static SysTenant tenant(String code, int status) {
-		SysTenant tenant = new SysTenant();
-		tenant.setTenantCode(code);
-		tenant.setStatus(status);
-		tenant.setPackageId(PACKAGE_ID);
-		return tenant;
+	private static TenantSnapshot tenant(String code, int status) {
+		return new TenantSnapshot(code, code, status, null, PACKAGE_ID, -1, 1, null);
 	}
 
-	private static SysTenantPackage tenantPackage(String menuKeys) {
-		SysTenantPackage tenantPackage = new SysTenantPackage();
-		tenantPackage.setMenuKeys(menuKeys);
-		return tenantPackage;
+	private static Set<String> tenantPackage(String menuKeys) {
+		return Arrays.stream(menuKeys.split(",")).map(String::trim).filter(s -> !s.isEmpty()).collect(Collectors.toSet());
 	}
 
 	@Test
@@ -105,14 +94,14 @@ class TenantCacheSyncTest {
 	void aTenantLoadedForARequestIsRememberedToo() {
 		// 每个请求进来时调用的是 loadTenant，不是 validate
 		inDatabase(tenant("t1", 1));
-		assertThat(validator.loadTenant("t1").getStatus()).isEqualTo(1);
+		assertThat(validator.loadTenant("t1").status()).isEqualTo(1);
 
 		inDatabase(tenant("t1", 0));
-		assertThat(validator.loadTenant("t1").getStatus()).as("缓存还没清").isEqualTo(1);
+		assertThat(validator.loadTenant("t1").status()).as("缓存还没清").isEqualTo(1);
 
 		sync.evictAll();
 
-		assertThat(validator.loadTenant("t1").getStatus()).isZero();
+		assertThat(validator.loadTenant("t1").status()).isZero();
 	}
 
 	@Test
@@ -120,7 +109,7 @@ class TenantCacheSyncTest {
 		inDatabase(tenant("t1", 1));
 		assertThat(validator.validate("t1")).isNull();
 
-		inDatabase((SysTenant) null);
+		inDatabase((TenantSnapshot) null);
 		sync.evictAll();
 
 		assertThat(validator.loadTenant("t1")).isNull();
@@ -196,7 +185,7 @@ class TenantCacheSyncTest {
 		inDatabase(tenantPackage("a"));
 		validator.validate("t1");
 		validator.loadPackageKeys(PACKAGE_ID);
-		TenantDataSourceSync noDataSources = new TenantDataSourceSync(() -> List.<SysTenantDatasource>of(), tenant -> false,
+		TenantDataSourceSync noDataSources = new TenantDataSourceSync(() -> List.<TenantDatasourceConfig>of(), tenant -> false,
 			config -> {
 			}, tenant -> {
 			});
@@ -206,11 +195,11 @@ class TenantCacheSyncTest {
 		task.becomeReady();
 		task.tick();
 
-		// 缓存清掉了：再用到时又去读了一次库
+		// 缓存清掉了：再用到时又去读了一次端口
 		validator.validate("t1");
 		validator.loadPackageKeys(PACKAGE_ID);
-		verify(tenantMapper, times(2)).selectOneByQuery(any(QueryWrapper.class));
-		verify(packageMapper, times(2)).selectOneById(PACKAGE_ID);
+		verify(tenantLookup, times(2)).findByCode("t1");
+		verify(tenantLookup, times(2)).findPackageMenuKeys(PACKAGE_ID);
 		// 跟着别的实例清缓存不算改动：再通知出去的话，各实例会没完没了地互相通知
 		verify(version, never()).bump();
 	}
@@ -231,7 +220,7 @@ class TenantCacheSyncTest {
 			"assertAccountQuota(String)",
 			"evict(String)",
 			"evictPackage(Long)",
-			"invalidReason(SysTenant)",
+			"invalidReason(TenantSnapshot)",
 			"loadPackageKeys(Long)",
 			"loadTenant(String)",
 			"quotaLocked(String,Supplier)",

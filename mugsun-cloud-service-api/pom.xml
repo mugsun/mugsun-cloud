@@ -15,5 +15,6 @@
 	<modules>
 		<module>mugsun-cloud-desk-api</module>
 		<module>mugsun-cloud-system-api</module>
+		<module>mugsun-cloud-scope-api</module>
 	</modules>
 </project>
