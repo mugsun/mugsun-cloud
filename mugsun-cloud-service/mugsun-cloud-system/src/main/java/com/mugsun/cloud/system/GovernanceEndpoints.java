@@ -1,13 +1,19 @@
 package com.mugsun.cloud.system;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mugsun.boot.client.spi.ClientLookupPort;
 import com.mugsun.boot.datascope.spi.DataScopeLookupPort;
 import com.mugsun.boot.datasource.spi.TenantDatasourceLookupPort;
+import com.mugsun.boot.feedback.spi.FeedbackLookupPort;
+import com.mugsun.boot.mail.spi.MailSendPort;
+import com.mugsun.boot.message.spi.MessageSendPort;
 import com.mugsun.boot.security.spi.ApiScopeLookupPort;
 import com.mugsun.boot.security.spi.PasswordPolicyPort;
 import com.mugsun.boot.security.spi.PermissionLookupPort;
 import com.mugsun.boot.system.service.ParamService;
+import com.mugsun.boot.system.spi.MenuCheckPort;
 import com.mugsun.boot.system.spi.ParamLookupPort;
+import com.mugsun.boot.system.spi.UserAvatarPort;
 import com.mugsun.boot.tenant.spi.TenantLookupPort;
 import com.mugsun.cloud.common.inner.InnerEndpoint;
 import com.mugsun.cloud.common.inner.InnerPaths;
@@ -16,6 +22,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -71,6 +78,34 @@ public class GovernanceEndpoints {
 
 	/** 时间戳响应体 */
 	public record PasswordTimeResponse(LocalDateTime time) {
+	}
+
+	/** 文本响应体 */
+	public record TextResponse(String value) {
+	}
+
+	/** 系统站内信发送请求体 */
+	public record MessageSendRequest(String title, String content, String type, List<Long> recipientIds) {
+	}
+
+	/** 通用单编号请求体 */
+	public record IdRequest(Long id) {
+	}
+
+	/** 客户端标识请求体 */
+	public record ClientIdRequest(String clientId) {
+	}
+
+	/** 反馈编号请求体 */
+	public record FeedbackIdRequest(Long feedbackId) {
+	}
+
+	/** 用户头像写入请求体 */
+	public record UserAvatarRequest(long userId, String avatar) {
+	}
+
+	/** 模板邮件发送请求体 */
+	public record MailSendRequest(String to, String code, Map<String, String> params) {
 	}
 
 	@Bean
@@ -177,5 +212,51 @@ public class GovernanceEndpoints {
 	public InnerEndpoint tenantDatasourcesEndpoint(TenantDatasourceLookupPort port, ObjectMapper mapper) {
 		return TypedInnerEndpoint.of(InnerPaths.SYSTEM_TENANT_DATASOURCES, EmptyRequest.class, mapper,
 			req -> port.listEnabled());
+	}
+
+	@Bean
+	public InnerEndpoint messageSendEndpoint(MessageSendPort port, ObjectMapper mapper) {
+		return TypedInnerEndpoint.of(InnerPaths.SYSTEM_MESSAGE_SEND, MessageSendRequest.class, mapper, req -> {
+			port.sendSystem(req.title(), req.content(), req.type(), req.recipientIds());
+			return Map.of("ok", true);
+		});
+	}
+
+	@Bean
+	public InnerEndpoint menuExistsEndpoint(MenuCheckPort port, ObjectMapper mapper) {
+		return TypedInnerEndpoint.of(InnerPaths.SYSTEM_MENU_EXISTS, IdRequest.class, mapper,
+			req -> new FlagResponse(port.exists(req.id())));
+	}
+
+	@Bean
+	public InnerEndpoint clientByIdEndpoint(ClientLookupPort port, ObjectMapper mapper) {
+		return TypedInnerEndpoint.of(InnerPaths.SYSTEM_CLIENT_BY_ID, ClientIdRequest.class, mapper,
+			req -> port.findByClientId(req.clientId()));
+	}
+
+	@Bean
+	public InnerEndpoint feedbackAttachRefEndpoint(FeedbackLookupPort port, ObjectMapper mapper) {
+		return TypedInnerEndpoint.of(InnerPaths.SYSTEM_FEEDBACK_ATTACH_REF, FeedbackIdRequest.class, mapper,
+			req -> port.findAttachRef(req.feedbackId()));
+	}
+
+	@Bean
+	public InnerEndpoint userAvatarEndpoint(UserAvatarPort port, ObjectMapper mapper) {
+		return TypedInnerEndpoint.of(InnerPaths.SYSTEM_USER_AVATAR, UserAvatarRequest.class, mapper, req -> {
+			port.write(req.userId(), req.avatar());
+			return Map.of("ok", true);
+		});
+	}
+
+	@Bean
+	public InnerEndpoint mailConfiguredEndpoint(MailSendPort port, ObjectMapper mapper) {
+		return TypedInnerEndpoint.of(InnerPaths.SYSTEM_MAIL_CONFIGURED, EmptyRequest.class, mapper,
+			req -> new FlagResponse(port.isConfigured()));
+	}
+
+	@Bean
+	public InnerEndpoint mailSendTemplateEndpoint(MailSendPort port, ObjectMapper mapper) {
+		return TypedInnerEndpoint.of(InnerPaths.SYSTEM_MAIL_SEND_TEMPLATE, MailSendRequest.class, mapper,
+			req -> new TextResponse(port.sendByTemplate(req.to(), req.code(), req.params())));
 	}
 }

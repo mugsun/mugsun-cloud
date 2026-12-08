@@ -8,12 +8,12 @@
 
 | | 是什么 | 现在有多少 |
 | --- | --- | --- |
-| 一 | 同一件事，两边各有一个实现 | 26 处 |
+| 一 | 同一件事，两边各有一个实现 | 34 处 |
 | 二 | 业务上两边做法不同 | 1 处 |
 | 三 | 单体版有、这边不带的类 | 1 个 |
 | 四 | 只有微服务版才有的类 | 127 个 |
 
-微服务版手写的类一共 173 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
+微服务版手写的类一共 185 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
 
 ## 这一页怎么保持是对的
 
@@ -41,7 +41,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 2. 第一节、第二节的每一处都有测试，名字列在各自下面。
 3. 同一组请求分别发给单体版和微服务版，逐个对比返回的结果：**还没有做**，排在各模块拆完以后。
 
-## 一、同一件事，两边各有一个实现（26 处）
+## 一、同一件事，两边各有一个实现（34 处）
 
 单体版里各模块在同一个进程里，互相直接调用。微服务版里它们在不同的服务里，所以同一个接口这边另写了一个实现。接口本身在同步来的代码里，两边用的是同一个。做法有两种：
 
@@ -59,15 +59,16 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 - 怎么保证一样：ai 服务把请求发给 gis、track 服务的内部接口，取数的仍然是单体版的那两个实现，一行没动。对方服务不在线时告诉用户现在查不了，效果和单体版没装那个模块时一样。
 - 测试：`RemoteInsightPortsTest`、`LocalInsightEndpointTest`、`GisInsightEndpointTest`、`TrackInsightEndpointTest`
 
-### 2. 删租户时清掉它的 AI 密钥
+### 2. 删租户时委托 AI 服务清掉它的 AI 密钥
 
 - 接口：`tenant.TenantCredentialPurger`（同步在 mugsun-cloud-common）
 - 单体版的实现：`ai.tenant.AiSecretTenantPurger`（同步在 mugsun-cloud-ai）
 - 微服务版的实现：`system.ai.CloudAiSecretPurger`（mugsun-cloud-system）
-- 为什么另写：单体版删租户时，在同一个事务里调用各模块的清理实现，AI 密钥由 AI 模块的实现清。微服务版里删租户在 system 服务，AI 模块在 ai 服务，system 里没有那个实现，不补的话租户删掉以后密钥还留在库里。
-- 做法：这边重写
-- 怎么保证一样：密钥表在各服务共用的主库里，system 直接删，删除语句和单体版相同，仍然和删租户在同一个事务里，ai 服务没启动也照样清。单体版的可选模块以后新增别的清理实现时，`TenantPurgerGuardTest` 会失败，提醒在 system 里补上。
-- 测试：`CloudAiSecretPurgerTest`、`TenantPurgerGuardTest`
+- 一起用到的手写类：`ai.AiTenantPurgeEndpoint`（mugsun-cloud-ai）
+- 为什么另写：单体版删租户时，调用容器里各模块的 TenantCredentialPurger 实现清理 AI 密钥。微服务版里删租户在 system 服务，AI 模块在 ai 服务。
+- 做法：转给对方服务
+- 怎么保证一样：system 通过内部接口委托 ai 服务执行其全部 TenantCredentialPurger 实现；ai 服务未部署或未在线时记录日志跳过，不再跨库复制 AI 实体与 Mapper。
+- 测试：`CloudAiSecretPurgerTest`、`AiTenantPurgeEndpointTest`、`TenantPurgerGuardTest`
 
 ### 3. 发短信、验短信验证码
 
@@ -332,6 +333,94 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 - 做法：转给对方服务
 - 怎么保证一样：非 system 服务在启动与共享状态变更时向 system 拉取启用中的租户数据源配置并动态维护本地 Hikari 连接池；存量明文密码回填仅在 system 服务本地执行一次。
 - 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
+### 27. 业务服务委托 system 发送系统站内信
+
+- 接口：`message.spi.MessageSendPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`message.MessageService`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.scope.RemoteMessageSendPort`（mugsun-cloud-scope-api）
+- 一起用到的手写类：`api.scope.ScopeInnerExchange`（mugsun-cloud-scope-api）、`system.GovernanceEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里埋点告警直接调 MessageService 写站内信表；微服务版里站内信表归 system 服务。
+- 做法：转给对方服务
+- 怎么保证一样：业务服务通过内部接口把标题、内容、类型和接收人列表发给 system 服务，由单体版同一份 MessageService 落库并推送。
+- 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
+### 28. 代码生成服务远程校验父菜单存在性
+
+- 接口：`system.spi.MenuCheckPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.MenuService`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.scope.RemoteMenuCheckPort`（mugsun-cloud-scope-api）
+- 一起用到的手写类：`api.scope.ScopeInnerExchange`（mugsun-cloud-scope-api）、`system.GovernanceEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里 GenSchemeService 直接调 MenuService 查 sys_menu；微服务版里菜单表归 system 服务。
+- 做法：转给对方服务
+- 怎么保证一样：develop 服务通过内部接口向 system 查询指定菜单编号是否存在，结果与单体版一致。
+- 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
+### 29. 登录服务远程查询客户端策略
+
+- 接口：`client.spi.ClientLookupPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.LocalClientLookupPort`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.scope.RemoteClientLookupPort`（mugsun-cloud-scope-api）
+- 一起用到的手写类：`api.scope.ScopeInnerExchange`（mugsun-cloud-scope-api）、`system.GovernanceEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里 ClientService 直接查 sys_client；微服务版里客户端配置管理归 system 服务。
+- 做法：转给对方服务
+- 怎么保证一样：auth 服务经内部接口向 system 查询客户端策略，未配置或停用时由 ClientService 按单体版同一规则回落默认策略。
+- 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
+### 30. 文件服务远程查询意见反馈关联附件
+
+- 接口：`feedback.spi.FeedbackLookupPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.LocalFeedbackLookupPort`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.scope.RemoteFeedbackLookupPort`（mugsun-cloud-scope-api）
+- 一起用到的手写类：`api.scope.ScopeInnerExchange`（mugsun-cloud-scope-api）、`system.GovernanceEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里 FeedbackAttachmentController 直接查 sys_feedback；微服务版里意见反馈表归 system 服务，附件文件归 resource 服务。
+- 做法：转给对方服务
+- 怎么保证一样：resource 服务向 system 查询反馈关联的附件编号与提交人，再与本地附件归属核对后输出下载流。
+- 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
+### 31. 远程更新用户头像地址
+
+- 接口：`system.spi.UserAvatarPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.UserAvatarWriter`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.scope.RemoteUserAvatarPort`（mugsun-cloud-scope-api）
+- 一起用到的手写类：`api.scope.ScopeInnerExchange`（mugsun-cloud-scope-api）、`system.GovernanceEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里上传或绑定头像直接写 sys_user.avatar；微服务版里用户表归 system 服务，头像上传在 resource 服务、绑定在 auth 服务。
+- 做法：转给对方服务
+- 怎么保证一样：resource 与 auth 服务通过内部接口委托 system 服务的 UserAvatarWriter 更新头像地址。
+- 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
+### 32. 登录服务委托 system 发送模板邮件
+
+- 接口：`mail.spi.MailSendPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`mail.MailService`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.scope.RemoteMailSendPort`（mugsun-cloud-scope-api）
+- 一起用到的手写类：`api.scope.ScopeInnerExchange`（mugsun-cloud-scope-api）、`system.GovernanceEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里找回密码与双因子登录直接调 MailService 读邮件模板并发信；微服务版里邮件模板与 SMTP 配置归 system 服务。
+- 做法：转给对方服务
+- 怎么保证一样：auth 服务不再引入邮件 starter 或复制邮件模板表，通过内部接口委托 system 的 MailService 检查配置并按模板发信。
+- 测试：`RemoteScopePortsTest`、`ScopeApiAutoConfigurationTest`、`GovernanceEndpointsTest`
+
+### 33. 远程查询删除附件登记与校验头像归属
+
+- 接口：`system.spi.AttachPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.AttachService`（同步在 mugsun-cloud-resource）
+- 微服务版的实现：`api.resource.RemoteAttachPort`（mugsun-cloud-resource-api）
+- 一起用到的手写类：`api.resource.ResourceInnerExchange`（mugsun-cloud-resource-api）、`resource.AttachEndpoints`（mugsun-cloud-resource）
+- 为什么另写：单体版里意见反馈和头像绑定直接查删 sys_attach；微服务版里附件表归 resource 服务独占。
+- 做法：转给对方服务
+- 怎么保证一样：system 与 auth 服务通过内部接口委托 resource 服务的 AttachService 查摘要、批量删除与校验头像归属。
+- 测试：`RemoteAttachPortTest`、`AttachEndpointsTest`
+
+### 34. 删租户时委托登录服务清理 OAuth 凭据
+
+- 接口：`oauth.spi.OAuthTenantPurgePort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`oauth.OAuthService`（同步在 mugsun-cloud-auth）
+- 微服务版的实现：`system.RemoteOAuthTenantPurgePort`（mugsun-cloud-system）
+- 一起用到的手写类：`auth.OAuthTenantPurgeEndpoints`（mugsun-cloud-auth）
+- 为什么另写：单体版里 TenantService 删租户时直接调 OAuthService 删客户端并撤销令牌；微服务版里 OAuth 表归 auth 服务。
+- 做法：转给对方服务
+- 怎么保证一样：system 不再复制 OAuth 实体与 Mapper，删租户时通过内部接口委托 auth 服务删除该租户 OAuth 客户端并在提交后撤销其令牌。
+- 测试：`OAuthTenantPurgeTest`
 
 ## 二、业务上两边做法不同（1 处）
 

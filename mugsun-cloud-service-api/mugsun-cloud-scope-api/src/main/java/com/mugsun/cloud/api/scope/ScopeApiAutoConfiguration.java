@@ -1,11 +1,17 @@
 package com.mugsun.cloud.api.scope;
 
+import com.mugsun.boot.client.spi.ClientLookupPort;
 import com.mugsun.boot.datascope.spi.DataScopeLookupPort;
 import com.mugsun.boot.datasource.spi.TenantDatasourceLookupPort;
+import com.mugsun.boot.feedback.spi.FeedbackLookupPort;
+import com.mugsun.boot.mail.spi.MailSendPort;
+import com.mugsun.boot.message.spi.MessageSendPort;
 import com.mugsun.boot.security.spi.ApiScopeLookupPort;
 import com.mugsun.boot.security.spi.PasswordPolicyPort;
 import com.mugsun.boot.security.spi.PermissionLookupPort;
+import com.mugsun.boot.system.spi.MenuCheckPort;
 import com.mugsun.boot.system.spi.ParamLookupPort;
+import com.mugsun.boot.system.spi.UserAvatarPort;
 import com.mugsun.boot.tenant.spi.TenantLookupPort;
 import com.mugsun.cloud.common.sync.SharedStateListener;
 import com.mugsun.cloud.rpc.InnerExchangeFactory;
@@ -86,6 +92,48 @@ public class ScopeApiAutoConfiguration {
 	@ConditionalOnMissingBean(TenantDatasourceLookupPort.class)
 	public TenantDatasourceLookupPort remoteTenantDatasourceLookupPort(ScopeInnerExchange exchange) {
 		return new RemoteTenantDatasourceLookupPort(exchange);
+	}
+
+	@Bean
+	@ConditionalOnBean(ScopeInnerExchange.class)
+	@ConditionalOnMissingBean(MessageSendPort.class)
+	public MessageSendPort remoteMessageSendPort(ScopeInnerExchange exchange) {
+		return new RemoteMessageSendPort(exchange);
+	}
+
+	@Bean
+	@ConditionalOnBean(ScopeInnerExchange.class)
+	@ConditionalOnMissingBean(MenuCheckPort.class)
+	public MenuCheckPort remoteMenuCheckPort(ScopeInnerExchange exchange) {
+		return new RemoteMenuCheckPort(exchange);
+	}
+
+	@Bean
+	@ConditionalOnBean(ScopeInnerExchange.class)
+	@ConditionalOnMissingBean(ClientLookupPort.class)
+	public ClientLookupPort remoteClientLookupPort(ScopeInnerExchange exchange) {
+		return new RemoteClientLookupPort(exchange);
+	}
+
+	@Bean
+	@ConditionalOnBean(ScopeInnerExchange.class)
+	@ConditionalOnMissingBean(FeedbackLookupPort.class)
+	public FeedbackLookupPort remoteFeedbackLookupPort(ScopeInnerExchange exchange) {
+		return new RemoteFeedbackLookupPort(exchange);
+	}
+
+	@Bean
+	@ConditionalOnBean(ScopeInnerExchange.class)
+	@ConditionalOnMissingBean(UserAvatarPort.class)
+	public UserAvatarPort remoteUserAvatarPort(ScopeInnerExchange exchange) {
+		return new RemoteUserAvatarPort(exchange);
+	}
+
+	@Bean
+	@ConditionalOnBean(ScopeInnerExchange.class)
+	@ConditionalOnMissingBean(MailSendPort.class)
+	public MailSendPort remoteMailSendPort(ScopeInnerExchange exchange) {
+		return new RemoteMailSendPort(exchange);
 	}
 
 	@Bean

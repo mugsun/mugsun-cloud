@@ -1,31 +1,30 @@
 package com.mugsun.cloud.system.ai;
 
-import com.mugsun.boot.ai.mapper.AiSecretMapper;
 import com.mugsun.boot.tenant.TenantCredentialPurger;
-import com.mybatisflex.core.query.QueryWrapper;
+import com.mugsun.cloud.common.inner.InnerClient;
+import com.mugsun.cloud.common.inner.InnerPaths;
+import com.mugsun.cloud.common.inner.InnerTenantScope;
+import com.mugsun.cloud.common.inner.ServiceNames;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.util.Map;
+
 /**
- * 删租户时清掉这个租户的 AI 密钥（{@code ai_secret} 表，OpenAI 兼容接口用的那种）。
- *
- * <p>单体版里这件事由 AI 模块的 {@code AiSecretTenantPurger} 做：{@code TenantService} 删租户时，在同一个事务里调用容器里所有的
- * {@link TenantCredentialPurger}。微服务版里 AI 模块在 ai 服务，system 的容器里没有那个 Bean，不补上的话租户删掉以后
- * 它的密钥还留在库里。
- *
- * <p>密钥表在各服务共用的主库里，所以这里直接删，语句和 boot 的 {@code AiSecretBizService.removeByTenantCode} 相同，
- * 不去调用 ai 服务：这样和删租户在同一个事务里，ai 服务没启动、没部署时也照样清。
- *
- * <p>{@code AiSecret} 和 {@code AiSecretMapper} 是从 mugsun-boot 的 AI 模块单独拷过来的（scripts/sync-rules.json 的 extras）。
- * boot 的可选模块以后新增别的 {@link TenantCredentialPurger} 时，那个服务里的 {@code TenantPurgerGuardTest} 会失败，
- * 提醒在 system 里补上对应的清理。
+ * 删租户时委托 AI 服务清理该租户的 AI 密钥，彻底消除 system 服务复制 AI 模块实体与 Mapper 的跨库耦合。
  */
 @Component
 public class CloudAiSecretPurger implements TenantCredentialPurger {
 
-	private final AiSecretMapper mapper;
+	private static final Logger log = LoggerFactory.getLogger(CloudAiSecretPurger.class);
 
-	public CloudAiSecretPurger(AiSecretMapper mapper) {
-		this.mapper = mapper;
+	private final InnerClient client;
+	private final ServiceNames names;
+
+	public CloudAiSecretPurger(InnerClient client, ServiceNames names) {
+		this.client = client;
+		this.names = names;
 	}
 
 	@Override
@@ -33,6 +32,14 @@ public class CloudAiSecretPurger implements TenantCredentialPurger {
 		if (tenantCode == null || tenantCode.isBlank()) {
 			return;
 		}
-		mapper.deleteByQuery(QueryWrapper.create().eq("tenant_id", tenantCode));
+		String ai = names.ai();
+		if (!client.reachable(ai)) {
+			log.info("AI 服务 {} 未部署或未在线，跳过租户 {} 的 AI 密钥清理", ai, tenantCode);
+			return;
+		}
+		InnerTenantScope.execute(InnerTenantScope.ALL, () -> {
+			client.call(ai, InnerPaths.AI_TENANT_PURGE, Map.of("tenantCode", tenantCode));
+			return null;
+		});
 	}
 }

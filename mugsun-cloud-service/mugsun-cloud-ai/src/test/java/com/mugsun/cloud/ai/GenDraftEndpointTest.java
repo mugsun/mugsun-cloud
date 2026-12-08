@@ -2,8 +2,8 @@ package com.mugsun.cloud.ai;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mugsun.boot.gen.GenAiDraftEnhancer;
-import com.mugsun.boot.gen.entity.GenColumn;
-import com.mugsun.boot.gen.entity.GenTable;
+import com.mugsun.boot.gen.dto.GenDraftColumn;
+import com.mugsun.boot.gen.dto.GenDraftTable;
 import com.mugsun.cloud.common.inner.InnerCall;
 import com.mugsun.core.tool.exception.ServiceException;
 import org.junit.jupiter.api.Test;
@@ -48,11 +48,9 @@ class GenDraftEndpointTest {
 	@Test
 	@SuppressWarnings("unchecked")
 	void returnsTheCandidateTableAndColumns() throws Exception {
-		GenTable table = new GenTable();
-		table.setTableName("biz_order");
-		GenColumn column = new GenColumn();
-		column.setColumnName("amount");
-		List<GenColumn> columns = List.of(column);
+		GenDraftTable table = new GenDraftTable("biz_order", null, null, null, null, null, null, null, null, null);
+		GenDraftColumn column = new GenDraftColumn("amount", null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+		List<GenDraftColumn> columns = List.of(column);
 		Map<String, Object> candidate = new LinkedHashMap<>();
 		candidate.put("table", table);
 		candidate.put("columns", columns);

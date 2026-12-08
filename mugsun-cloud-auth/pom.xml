@@ -35,11 +35,6 @@
 			<groupId>me.zhyd.oauth</groupId>
 			<artifactId>JustAuth</artifactId>
 		</dependency>
-		<!-- 找回密码和两步验证的邮件由这个服务自己发（理由见启动类的说明） -->
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-mail</artifactId>
-		</dependency>
 		<!-- 登录时用 hutool-http 从 User-Agent 解析浏览器和操作系统（AuthLoginService）。单体版里它由短信组件 sms4j 间接带入，
 		     sms4j 在文件和短信服务里，这里单独引入，版本和单体版包里的一样。排除它自带的 hutool-core，理由和 track 的 pom 里写的一样 -->
 		<dependency>

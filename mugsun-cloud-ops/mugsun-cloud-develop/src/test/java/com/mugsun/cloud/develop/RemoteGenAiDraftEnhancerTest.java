@@ -4,8 +4,8 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.mugsun.boot.gen.entity.GenColumn;
-import com.mugsun.boot.gen.entity.GenTable;
+import com.mugsun.boot.gen.dto.GenDraftColumn;
+import com.mugsun.boot.gen.dto.GenDraftTable;
 import com.mugsun.cloud.common.inner.InnerCallException;
 import com.mugsun.cloud.common.inner.InnerCallException.Kind;
 import com.mugsun.cloud.common.inner.InnerClient;
@@ -62,17 +62,8 @@ class RemoteGenAiDraftEnhancerTest {
 
 	/** 照 mugsun-boot 的 GenAiDraftEnhancerImpl 写入的字段造一份草稿 */
 	private static Map<String, Object> candidateLikeTheAiModuleBuilds() {
-		GenTable table = new GenTable();
-		table.setTableName("biz_order");
-		table.setTableComment("订单");
-		table.setEntityName("BizOrder");
-		table.setBusinessName("order");
-		table.setModuleName("system");
-		table.setFunctionName("订单");
-		table.setFunctionAuthor("mugsun");
-		table.setBasePackage("com.mugsun.boot");
-		table.setGenType("zip");
-		table.setTplCategory("crud");
+		GenDraftTable table = new GenDraftTable("biz_order", "订单", "BizOrder", "order", "system", "订单",
+			"mugsun", "com.mugsun.boot", "zip", "crud");
 		Map<String, Object> candidate = new LinkedHashMap<>();
 		candidate.put("table", table);
 		candidate.put("columns", List.of(
@@ -82,24 +73,9 @@ class RemoteGenAiDraftEnhancerTest {
 		return candidate;
 	}
 
-	private static GenColumn column(String name, String comment, String javaType, String htmlType, int pk, int list,
-									int edit, String queryType, int sort) {
-		GenColumn c = new GenColumn();
-		c.setColumnName(name);
-		c.setColumnComment(comment);
-		c.setJavaType(javaType);
-		c.setJavaField(name);
-		c.setHtmlType(htmlType);
-		c.setIsPk(pk);
-		c.setIsIncrement(0);
-		c.setIsRequired(0);
-		c.setIsInsert(1);
-		c.setIsEdit(edit);
-		c.setIsList(list);
-		c.setIsQuery(0);
-		c.setQueryType(queryType);
-		c.setSort(sort);
-		return c;
+	private static GenDraftColumn column(String name, String comment, String javaType, String htmlType, int pk, int list,
+										 int edit, String queryType, int sort) {
+		return new GenDraftColumn(name, comment, javaType, name, htmlType, pk, 0, 0, 1, edit, list, 0, queryType, null, sort);
 	}
 
 	/** 和单体版没装 AI 模块一样：没有结果，AiModelService 改用规则解析 */
@@ -128,17 +104,17 @@ class RemoteGenAiDraftEnhancerTest {
 		verify(client).callSlow(AI, PATH, body("candidate", "订单表，有金额和备注"));
 		assertThat(candidate).isPresent();
 		assertThat(candidate.get().keySet()).containsExactly("table", "columns");
-		assertThat(candidate.get().get("table")).isInstanceOf(GenTable.class);
-		GenTable table = (GenTable) candidate.get().get("table");
-		assertThat(table.getTableName()).isEqualTo("biz_order");
-		assertThat(table.getEntityName()).isEqualTo("BizOrder");
-		assertThat(table.getTplCategory()).isEqualTo("crud");
-		List<GenColumn> columns = (List<GenColumn>) candidate.get().get("columns");
-		assertThat(columns).hasSize(3).allSatisfy(column -> assertThat(column).isInstanceOf(GenColumn.class));
-		assertThat(columns.get(1).getColumnName()).isEqualTo("amount");
-		assertThat(columns.get(1).getJavaType()).isEqualTo("BigDecimal");
-		assertThat(columns.get(2).getQueryType()).isEqualTo("LIKE");
-		assertThat(columns.get(0).getIsPk()).isEqualTo(1);
+		assertThat(candidate.get().get("table")).isInstanceOf(GenDraftTable.class);
+		GenDraftTable table = (GenDraftTable) candidate.get().get("table");
+		assertThat(table.tableName()).isEqualTo("biz_order");
+		assertThat(table.entityName()).isEqualTo("BizOrder");
+		assertThat(table.tplCategory()).isEqualTo("crud");
+		List<GenDraftColumn> columns = (List<GenDraftColumn>) candidate.get().get("columns");
+		assertThat(columns).hasSize(3).allSatisfy(column -> assertThat(column).isInstanceOf(GenDraftColumn.class));
+		assertThat(columns.get(1).columnName()).isEqualTo("amount");
+		assertThat(columns.get(1).javaType()).isEqualTo("BigDecimal");
+		assertThat(columns.get(2).queryType()).isEqualTo("LIKE");
+		assertThat(columns.get(0).isPk()).isEqualTo(1);
 		assertThat(objectMapper.writeValueAsString(candidate.get())).isEqualTo(objectMapper.writeValueAsString(original));
 	}
 
@@ -158,7 +134,7 @@ class RemoteGenAiDraftEnhancerTest {
 		Optional<Map<String, Object>> candidate = enhancer.draftCandidate("订单表");
 
 		assertThat(candidate).isPresent();
-		assertThat(((GenTable) candidate.get().get("table")).getTableName()).isEqualTo("biz_order");
+		assertThat(((GenDraftTable) candidate.get().get("table")).tableName()).isEqualTo("biz_order");
 	}
 
 	@Test

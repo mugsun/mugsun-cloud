@@ -1,22 +1,22 @@
 {
   "source": "https://github.com/mugsun/mugsun-boot",
-  "commit": "0e788e769a492ca28b06e9823c7e9d3ed8ea5453",
-  "digest": "bc53c9e2affc435266ab0f17e2da8ead6064faadae74762e6c7c1dcf0d2d433c",
+  "commit": "a064a172f8502ea3fca2942377d7f20aaa9b5a05",
+  "digest": "3c7219452014a6a14028d6546a94308a2f5cd934945af80afb43a79611fa86bd",
   "files": {
     "deploy/docker/boot": 6,
-    "mugsun-cloud-auth": 155,
-    "mugsun-cloud-common": 261,
+    "mugsun-cloud-auth": 152,
+    "mugsun-cloud-common": 253,
     "mugsun-cloud-gateway": 1,
-    "mugsun-cloud-ops/mugsun-cloud-develop": 29,
+    "mugsun-cloud-ops/mugsun-cloud-develop": 31,
     "mugsun-cloud-ops/mugsun-cloud-flow": 16,
     "mugsun-cloud-ops/mugsun-cloud-job": 9,
     "mugsun-cloud-ops/mugsun-cloud-log": 26,
     "mugsun-cloud-ops/mugsun-cloud-report": 3,
-    "mugsun-cloud-ops/mugsun-cloud-resource": 26,
+    "mugsun-cloud-ops/mugsun-cloud-resource": 29,
     "mugsun-cloud-service/mugsun-cloud-ai": 121,
     "mugsun-cloud-service/mugsun-cloud-desk": 14,
     "mugsun-cloud-service/mugsun-cloud-gis": 67,
-    "mugsun-cloud-service/mugsun-cloud-system": 205,
+    "mugsun-cloud-service/mugsun-cloud-system": 216,
     "mugsun-cloud-service/mugsun-cloud-track": 116
   }
 }

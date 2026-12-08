@@ -1,43 +1,43 @@
 package com.mugsun.cloud.system.ai;
 
-import com.mugsun.boot.ai.mapper.AiSecretMapper;
-import com.mybatisflex.core.dialect.impl.CommonsDialectImpl;
-import com.mybatisflex.core.query.CPI;
-import com.mybatisflex.core.query.QueryCondition;
-import com.mybatisflex.core.query.QueryWrapper;
+import com.mugsun.cloud.common.inner.InnerClient;
+import com.mugsun.cloud.common.inner.InnerPaths;
+import com.mugsun.cloud.common.inner.ServiceNames;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
-import java.util.List;
+import java.util.Map;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 /**
- * 删租户时清 AI 密钥：只删这一个租户的，租户编码是空的时候不动库。
+ * 删租户时委托 AI 服务清理密钥：AI 在线时发起内部调用，未部署或租户编码为空时跳过。
  */
 class CloudAiSecretPurgerTest {
 
-	private final AiSecretMapper mapper = mock(AiSecretMapper.class);
-
-	private final CloudAiSecretPurger purger = new CloudAiSecretPurger(mapper);
+	private final InnerClient client = mock(InnerClient.class);
+	private final ServiceNames names = new ServiceNames("mugsun-gis", "mugsun-track", "mugsun-ai");
+	private final CloudAiSecretPurger purger = new CloudAiSecretPurger(client, names);
 
 	@Test
-	void deletesOnlyTheSecretsOfThatTenant() {
+	void callsAiServiceWhenReachable() {
+		when(client.reachable("mugsun-ai")).thenReturn(true);
+
 		purger.purgeByTenantCode("T10001");
 
-		ArgumentCaptor<QueryWrapper> query = ArgumentCaptor.forClass(QueryWrapper.class);
-		verify(mapper).deleteByQuery(query.capture());
-		verifyNoMoreInteractions(mapper);
+		verify(client).call("mugsun-ai", InnerPaths.AI_TENANT_PURGE, Map.of("tenantCode", "T10001"));
+	}
 
-		QueryCondition where = CPI.getWhereQueryCondition(query.getValue());
-		String sql = where.toSql(List.of(), new CommonsDialectImpl()).replaceAll("\\s+", " ").trim();
-		assertThat(sql).isEqualTo("tenant_id = ?");
-		assertThat(CPI.getNextCondition(where)).as("除了租户，没有别的条件").isNull();
-		assertThat(CPI.getValueArray(query.getValue())).containsExactly("T10001");
+	@Test
+	void skipsWhenAiServiceIsNotDeployed() {
+		when(client.reachable("mugsun-ai")).thenReturn(false);
+
+		purger.purgeByTenantCode("T10001");
+
+		verify(client, never()).call("mugsun-ai", InnerPaths.AI_TENANT_PURGE, Map.of("tenantCode", "T10001"));
 	}
 
 	@Test
@@ -46,6 +46,6 @@ class CloudAiSecretPurgerTest {
 		purger.purgeByTenantCode("");
 		purger.purgeByTenantCode("  ");
 
-		verifyNoInteractions(mapper);
+		verifyNoInteractions(client);
 	}
 }

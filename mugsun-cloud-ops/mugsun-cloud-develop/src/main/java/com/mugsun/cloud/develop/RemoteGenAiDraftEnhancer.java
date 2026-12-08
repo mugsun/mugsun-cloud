@@ -4,8 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mugsun.boot.gen.GenAiDraftEnhancer;
-import com.mugsun.boot.gen.entity.GenColumn;
-import com.mugsun.boot.gen.entity.GenTable;
+import com.mugsun.boot.gen.dto.GenDraftColumn;
+import com.mugsun.boot.gen.dto.GenDraftTable;
 import com.mugsun.cloud.common.inner.InnerClient;
 import com.mugsun.cloud.common.inner.InnerPaths;
 import com.mugsun.cloud.common.inner.ServiceNames;
@@ -33,7 +33,7 @@ class RemoteGenAiDraftEnhancer implements GenAiDraftEnhancer {
 
 	private static final Logger log = LoggerFactory.getLogger(RemoteGenAiDraftEnhancer.class);
 
-	private static final TypeReference<List<GenColumn>> COLUMNS = new TypeReference<>() {
+	private static final TypeReference<List<GenDraftColumn>> COLUMNS = new TypeReference<>() {
 	};
 
 	private final InnerClient client;
@@ -61,8 +61,8 @@ class RemoteGenAiDraftEnhancer implements GenAiDraftEnhancer {
 			return Optional.empty();
 		}
 		try {
-			GenTable table = objectMapper.treeToValue(tableNode, GenTable.class);
-			List<GenColumn> columns = objectMapper.readerFor(COLUMNS).readValue(columnsNode);
+			GenDraftTable table = objectMapper.treeToValue(tableNode, GenDraftTable.class);
+			List<GenDraftColumn> columns = objectMapper.readerFor(COLUMNS).readValue(columnsNode);
 			Map<String, Object> candidate = new LinkedHashMap<>();
 			candidate.put("table", table);
 			candidate.put("columns", columns);

@@ -1,8 +1,10 @@
 package com.mugsun.cloud.api.scope;
 
+import com.mugsun.boot.client.spi.ClientPolicy;
 import com.mugsun.boot.datascope.spi.DataScopeRule;
 import com.mugsun.boot.datascope.spi.UserDataScope;
 import com.mugsun.boot.datasource.spi.TenantDatasourceConfig;
+import com.mugsun.boot.feedback.spi.FeedbackAttachRef;
 import com.mugsun.boot.security.spi.ApiScopeSnapshot;
 import com.mugsun.boot.tenant.spi.TenantSnapshot;
 import com.mugsun.cloud.common.inner.InnerPaths;
@@ -35,6 +37,10 @@ public interface ScopeInnerExchange {
 
 	/** 计数结果包装对象 */
 	record CountResult(long count) {
+	}
+
+	/** 文本结果包装对象 */
+	record TextResult(String value) {
 	}
 
 	/** 查询用户权限码列表 */
@@ -104,4 +110,34 @@ public interface ScopeInnerExchange {
 	/** 拉取全部启用中的租户独立数据源配置 */
 	@InnerMethod(InnerPaths.SYSTEM_TENANT_DATASOURCES)
 	List<TenantDatasourceConfig> listEnabledTenantDatasources();
+
+	/** 发送一条系统站内信 */
+	@InnerMethod(InnerPaths.SYSTEM_MESSAGE_SEND)
+	void sendSystemMessage(@InnerParam("title") String title, @InnerParam("content") String content,
+						   @InnerParam("type") String type, @InnerParam("recipientIds") List<Long> recipientIds);
+
+	/** 校验菜单是否存在 */
+	@InnerMethod(InnerPaths.SYSTEM_MENU_EXISTS)
+	FlagResult menuExists(@InnerParam("id") Long id);
+
+	/** 按客户端标识查询登录策略 */
+	@InnerMethod(InnerPaths.SYSTEM_CLIENT_BY_ID)
+	ClientPolicy findClientById(@InnerParam("clientId") String clientId);
+
+	/** 查询反馈关联附件摘要 */
+	@InnerMethod(InnerPaths.SYSTEM_FEEDBACK_ATTACH_REF)
+	FeedbackAttachRef findFeedbackAttachRef(@InnerParam("feedbackId") Long feedbackId);
+
+	/** 更新用户头像地址 */
+	@InnerMethod(InnerPaths.SYSTEM_USER_AVATAR)
+	void writeUserAvatar(@InnerParam("userId") long userId, @InnerParam("avatar") String avatar);
+
+	/** 查询邮件通道是否已配置可用 */
+	@InnerMethod(InnerPaths.SYSTEM_MAIL_CONFIGURED)
+	FlagResult isMailConfigured();
+
+	/** 按模板编码发送邮件 */
+	@InnerMethod(value = InnerPaths.SYSTEM_MAIL_SEND_TEMPLATE, slow = true)
+	TextResult sendMailByTemplate(@InnerParam("to") String to, @InnerParam("code") String code,
+								  @InnerParam("params") Map<String, String> params);
 }

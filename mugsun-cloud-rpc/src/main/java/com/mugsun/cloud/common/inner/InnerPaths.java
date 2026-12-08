@@ -114,6 +114,45 @@ public final class InnerPaths {
 	/** system 服务提供：拉取全部启用中的租户独立数据源配置，给各服务动态数据源注册与同步用 */
 	public static final String SYSTEM_TENANT_DATASOURCES = "/inner/system/tenant/datasources";
 
+	/** system 服务提供：发送一条系统站内信，给埋点告警等业务服务用 */
+	public static final String SYSTEM_MESSAGE_SEND = "/inner/system/message/send";
+
+	/** system 服务提供：校验指定菜单编号是否存在，给代码生成服务用 */
+	public static final String SYSTEM_MENU_EXISTS = "/inner/system/menu/exists";
+
+	/** system 服务提供：按客户端标识查询登录策略，给 auth 服务用 */
+	public static final String SYSTEM_CLIENT_BY_ID = "/inner/system/client/by-id";
+
+	/** system 服务提供：按反馈编号查询关联附件与提交人，给文件和短信服务读反馈附件用 */
+	public static final String SYSTEM_FEEDBACK_ATTACH_REF = "/inner/system/feedback/attach-ref";
+
+	/** system 服务提供：更新指定用户头像地址，给文件和短信服务上传头像与 auth 绑定头像用 */
+	public static final String SYSTEM_USER_AVATAR = "/inner/system/user/avatar";
+
+	/** system 服务提供：查询邮件通道是否已配置可用，给 auth 找回密码与双因子登录用 */
+	public static final String SYSTEM_MAIL_CONFIGURED = "/inner/system/mail/configured";
+
+	/** system 服务提供：按模板编码发送邮件，给 auth 找回密码与双因子登录用 */
+	public static final String SYSTEM_MAIL_SEND_TEMPLATE = "/inner/system/mail/send-template";
+
+	/** resource 服务提供：按编号查询附件摘要，给 system 意见反馈校验用 */
+	public static final String RESOURCE_ATTACH_SUMMARY = "/inner/resource/attach/summary";
+
+	/** resource 服务提供：按编号批量删除附件登记，给 system 删除意见反馈联动清理用 */
+	public static final String RESOURCE_ATTACH_DELETE_BATCH = "/inner/resource/attach/delete-batch";
+
+	/** resource 服务提供：校验头像入参对应的公开附件归属并返回规范地址，给 auth 绑定头像用 */
+	public static final String RESOURCE_ATTACH_BIND_AVATAR = "/inner/resource/attach/bind-avatar";
+
+	/** auth 服务提供：删除指定租户的全部 OAuth 客户端记录，给 system 删除租户联动清理用 */
+	public static final String AUTH_OAUTH_REMOVE_TENANT = "/inner/auth/oauth/remove-tenant";
+
+	/** auth 服务提供：撤销指定租户的全部 OAuth 令牌，给 system 删除租户提交后清理用 */
+	public static final String AUTH_OAUTH_REVOKE_TENANT = "/inner/auth/oauth/revoke-tenant";
+
+	/** ai 服务提供：清理指定租户的全部 AI 凭据与密钥，给 system 删除租户联动清理用 */
+	public static final String AI_TENANT_PURGE = "/inner/ai/tenant/purge";
+
 	private InnerPaths() {
 	}
 }

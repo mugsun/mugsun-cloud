@@ -1,9 +1,13 @@
 package com.mugsun.cloud.api.resource;
 
 import com.mugsun.boot.common.sms.SmsGateway;
+import com.mugsun.boot.system.spi.AttachPort;
 import com.mugsun.cloud.common.inner.InnerClient;
+import com.mugsun.cloud.rpc.InnerExchangeFactory;
+import com.mugsun.cloud.rpc.MugsunCloudRpcAutoConfiguration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 
@@ -17,7 +21,7 @@ import org.springframework.context.annotation.Bean;
  * <p>所以这个包不能放在各服务启动类扫描的包（{@code com.mugsun.cloud.common}、{@code com.mugsun.cloud.<服务名>}）下面：
  * 被扫描到的话就不是排在后面处理了。
  */
-@AutoConfiguration
+@AutoConfiguration(after = MugsunCloudRpcAutoConfiguration.class)
 public class ResourceApiAutoConfiguration {
 
 	/** 文件和短信服务的服务名，不配是 mugsun-resource */
@@ -28,5 +32,20 @@ public class ResourceApiAutoConfiguration {
 	public SmsGateway remoteSmsGateway(InnerClient client,
 									   @Value("${" + SERVICE_ID_KEY + ":mugsun-resource}") String service) {
 		return new RemoteSmsGateway(client, service);
+	}
+
+	@Bean
+	@ConditionalOnBean(InnerExchangeFactory.class)
+	@ConditionalOnMissingBean(ResourceInnerExchange.class)
+	public ResourceInnerExchange resourceInnerExchange(InnerExchangeFactory factory,
+													   @Value("${" + SERVICE_ID_KEY + ":mugsun-resource}") String service) {
+		return factory.create(ResourceInnerExchange.class, service);
+	}
+
+	@Bean
+	@ConditionalOnBean(ResourceInnerExchange.class)
+	@ConditionalOnMissingBean(AttachPort.class)
+	public AttachPort remoteAttachPort(ResourceInnerExchange exchange) {
+		return new RemoteAttachPort(exchange);
 	}
 }

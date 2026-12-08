@@ -21,6 +21,13 @@
 
 ### 新增
 
+- 完成小域 SPI 抽离并清除全部跨库 `extras` 临时拷贝
+  - 站内信、菜单校验、客户端策略、反馈附件、用户头像、邮件发送改为 `scope-api`
+    远程端口，附件表与服务收归 `mugsun-cloud-resource` 并新增 `resource-api`
+    的 `AttachPort` 远程客户端
+  - 租户清理 AI 密钥与 OAuth 客户端改为 `/inner/ai/tenant/purge` 和
+    `/inner/auth/oauth/tenant/*` 内部接口，彻底删除全部 3 处数据库 `extras`
+  - 公共层再移除 7 个 Mapper 与 8 个实体（公共层 Mapper 11 → 4，累计 -86%）
 - 新增 `mugsun-cloud-scope-api` 并完成七类核心治理端口解耦
   - RBAC 权限、数据权限、接口权限、租户与套餐、系统参数、密码策略、租户独立数据源
     全部改为 SPI + `system` 服务内部端点，非 `system` 服务自动注入远程实现（含短缓存
