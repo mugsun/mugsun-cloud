@@ -1,11 +1,11 @@
 {
   "source": "https://github.com/mugsun/mugsun-boot",
-  "commit": "a17ea2c50be533d1b590507d0bf449a3cb4bf30c",
-  "digest": "e4d77b8f0b1e985cc32e9f0f2c4d8edec689f3de920164acbaae3f8c71d7ef25",
+  "commit": "d3c88b8550ac770982699318323dbe2571ce941f",
+  "digest": "14394a33b3e0132943ad8e027ad0f4bf9566b71274f0f9b35662eab8bb8aa49a",
   "files": {
     "deploy/docker/boot": 6,
-    "mugsun-cloud-auth": 152,
-    "mugsun-cloud-common": 246,
+    "mugsun-cloud-auth": 153,
+    "mugsun-cloud-common": 245,
     "mugsun-cloud-gateway": 1,
     "mugsun-cloud-ops/mugsun-cloud-develop": 31,
     "mugsun-cloud-ops/mugsun-cloud-flow": 17,
