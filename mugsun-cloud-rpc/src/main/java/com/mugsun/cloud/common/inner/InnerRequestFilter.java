@@ -4,7 +4,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.mugsun.boot.tenant.TenantContext;
 import com.mugsun.cloud.common.lane.LaneContext;
 import com.mugsun.cloud.common.lane.Lanes;
 import com.mugsun.core.i18n.message.I18n;
@@ -239,9 +238,8 @@ public class InnerRequestFilter extends OncePerRequestFilter implements SmartIni
 			return;
 		}
 
-		String expected = InnerProtocol.signRequest(properties.key(), "POST", path, timestamp, nonce, caller, self,
-			tenant, body);
-		if (!InnerProtocol.sameSignature(expected, signature)) {
+		byte[] verifiedKey = verifyRequestKey(path, timestamp, nonce, caller, tenant, body, signature);
+		if (verifiedKey == null) {
 			deny(request, response, path, "签名不对（调用方自称 " + caller + "；两边的密钥不一致，或者请求被改过、不是发给本服务的）");
 			return;
 		}
@@ -255,6 +253,11 @@ public class InnerRequestFilter extends OncePerRequestFilter implements SmartIni
 		}
 		if (!firstUse) {
 			deny(request, response, path, "随机串已经用过（调用方自称 " + caller + "；同一个请求被发了第二次）");
+			return;
+		}
+		if (!properties.isCallerAllowed(path, caller)) {
+			log.warn("调用方 {} 不在内部接口 {} 的白名单里，拒绝这次调用", caller, path);
+			refuse(response, HttpServletResponse.SC_FORBIDDEN, "forbidden", "该服务无权调用此内部接口");
 			return;
 		}
 
@@ -285,7 +288,7 @@ public class InnerRequestFilter extends OncePerRequestFilter implements SmartIni
 		InnerGate gate = gates.get(path);
 		long queued = System.nanoTime();
 		if (!gate.enter(tenant, queueLimit)) {
-			answer(response, path, nonce, caller, failure(InnerProtocol.CODE_BUSY, "这个内部接口正忙，这次没有执行"));
+			answer(response, verifiedKey, path, nonce, caller, failure(InnerProtocol.CODE_BUSY, "这个内部接口正忙，这次没有执行"));
 			return;
 		}
 		InnerCall call = new InnerCall(caller, tenant, json);
@@ -297,7 +300,7 @@ public class InnerRequestFilter extends OncePerRequestFilter implements SmartIni
 				InnerDeadline.set(arrived + callerWait * 1_000_000L);
 			}
 			LaneContext.set(request.getHeader(Lanes.HEADER));
-			Object data = TenantContext.execute(tenant, () -> endpoint.handle(call));
+			Object data = InnerTenantScope.execute(tenant, () -> endpoint.handle(call));
 			payload = success(data);
 			outcome = "成功";
 		} catch (ServiceException e) {
@@ -320,7 +323,7 @@ public class InnerRequestFilter extends OncePerRequestFilter implements SmartIni
 			InnerDeadline.clear();
 			gate.leave(tenant);
 		}
-		answer(response, path, nonce, caller, payload);
+		answer(response, verifiedKey, path, nonce, caller, payload);
 		long waited = (started - queued) / 1_000_000;
 		log.info("内部调用 {} 来自 {}，租户 {}，用时 {}ms{}，{}", path, caller, tenant,
 			(System.nanoTime() - started) / 1_000_000,
@@ -343,12 +346,32 @@ public class InnerRequestFilter extends OncePerRequestFilter implements SmartIni
 		return Math.max(1000, Math.min(millis, properties.getLongReadTimeout().toMillis()));
 	}
 
-	/** 回一个带签名的 200 */
-	private void answer(HttpServletResponse response, String path, String nonce, String caller, byte[] payload)
+	/** 依次用当前密钥与轮换期旧密钥验签，返回命中的那把密钥，都没命中返回 null */
+	private byte[] verifyRequestKey(String path, String timestamp, String nonce, String caller, String tenant,
+									byte[] body, String signature) {
+		byte[] primary = properties.key();
+		String expected = InnerProtocol.signRequest(primary, "POST", path, timestamp, nonce, caller, self, tenant, body);
+		if (InnerProtocol.sameSignature(expected, signature)) {
+			return primary;
+		}
+		if (properties.hasPreviousKey()) {
+			byte[] previous = properties.previousKey();
+			String prevExpected = InnerProtocol.signRequest(previous, "POST", path, timestamp, nonce, caller, self,
+				tenant, body);
+			if (InnerProtocol.sameSignature(prevExpected, signature)) {
+				return previous;
+			}
+		}
+		return null;
+	}
+
+	/** 回一个带签名的 200（用验证请求时命中的那把密钥签名，保证滚动换密钥期间调用方能验过） */
+	private void answer(HttpServletResponse response, byte[] signingKey, String path, String nonce, String caller,
+						byte[] payload)
 		throws IOException {
 		response.setStatus(HttpServletResponse.SC_OK);
 		response.setHeader(InnerProtocol.HEADER_SIGNATURE,
-			InnerProtocol.signResponse(properties.key(), path, nonce, caller, self, payload));
+			InnerProtocol.signResponse(signingKey, path, nonce, caller, self, payload));
 		write(response, payload);
 	}
 

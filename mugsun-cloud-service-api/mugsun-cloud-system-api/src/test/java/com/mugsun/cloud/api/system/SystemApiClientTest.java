@@ -2,27 +2,32 @@ package com.mugsun.cloud.api.system;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.NullNode;
+import com.mugsun.cloud.common.inner.InnerCallException;
 import com.mugsun.cloud.common.inner.InnerClient;
 import com.mugsun.cloud.common.inner.InnerPaths;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SystemApiClientTest {
 
 	private final ObjectMapper mapper = new ObjectMapper();
 	private final InnerClient innerClient = mock(InnerClient.class);
-	private final SystemApiClient apiClient = new SystemApiClient(innerClient, "mugsun-system");
+	private final SystemApiClient apiClient;
+
+	SystemApiClientTest() {
+		when(innerClient.objectMapper()).thenReturn(mapper);
+		this.apiClient = new SystemApiClient(innerClient, "mugsun-system");
+	}
 
 	@Test
 	void readsUserSummary() throws Exception {
@@ -38,7 +43,7 @@ class SystemApiClientTest {
 	void nullUserIdSkipsRemoteCall() {
 		assertThat(apiClient.findUser(null)).isNull();
 		assertThat(apiClient.listDictItems("  ")).isEmpty();
-		verifyNoInteractions(innerClient);
+		verify(innerClient, never()).call(any(), any(), any());
 	}
 
 	@Test
@@ -55,14 +60,32 @@ class SystemApiClientTest {
 	}
 
 	@Test
-	@SuppressWarnings("unchecked")
-	void fallbackMethodsReturnNullOrEmpty() {
-		when(innerClient.callOrDefault(eq("mugsun-system"), eq(InnerPaths.SYSTEM_USER_SUMMARY), any(), any(Supplier.class)))
-			.thenReturn(NullNode.getInstance());
-		when(innerClient.callOrDefault(eq("mugsun-system"), eq(InnerPaths.SYSTEM_DICT_ITEMS), any(), any(Supplier.class)))
-			.thenReturn(NullNode.getInstance());
+	void fallbackMethodsReturnNullOrEmptyOnInnerFailure() {
+		when(innerClient.call(eq("mugsun-system"), eq(InnerPaths.SYSTEM_USER_SUMMARY), any()))
+			.thenThrow(new InnerCallException(InnerCallException.Kind.BREAKER_OPEN, "open"));
+		when(innerClient.call(eq("mugsun-system"), eq(InnerPaths.SYSTEM_DICT_ITEMS), any()))
+			.thenThrow(new InnerCallException(InnerCallException.Kind.NO_INSTANCE, "down"));
 
 		assertThat(apiClient.findUserOrNull(1L)).isNull();
 		assertThat(apiClient.listDictItemsOrEmpty("user_sex")).isEmpty();
+	}
+
+	@Test
+	void systemApiClasspathHasZeroDbAndEntityBloat() {
+		ClassLoader cl = getClass().getClassLoader();
+		assertAbsent(cl, "org.apache.ibatis.session.SqlSession");
+		assertAbsent(cl, "org.flywaydb.core.Flyway");
+		assertAbsent(cl, "org.postgresql.Driver");
+		assertAbsent(cl, "com.alibaba.cloud.nacos.registry.NacosRegistration");
+		assertAbsent(cl, "com.mugsun.boot.system.entity.SysUser");
+	}
+
+	private static void assertAbsent(ClassLoader cl, String className) {
+		try {
+			Class.forName(className, false, cl);
+			throw new AssertionError("*-api 模块不应该把 " + className + " 带进类路径");
+		} catch (ClassNotFoundException expected) {
+			// 预期：零数据库与业务实体依赖
+		}
 	}
 }

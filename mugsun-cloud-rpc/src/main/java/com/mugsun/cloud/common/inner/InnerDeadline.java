@@ -6,7 +6,7 @@ package com.mugsun.cloud.common.inner;
  *
  * <p>记在线程上，所以只管得到处理这次调用的线程自己发出的查询；接口里另开线程去查的管不到。
  */
-final class InnerDeadline {
+public final class InnerDeadline {
 
 	/** 到期的时刻，用 {@link System#nanoTime()} 的刻度 */
 	private static final ThreadLocal<Long> DEADLINE = new ThreadLocal<>();
@@ -15,21 +15,21 @@ final class InnerDeadline {
 	}
 
 	/** @param deadlineNanos 到期的时刻，用 {@link System#nanoTime()} 的刻度 */
-	static void set(long deadlineNanos) {
+	public static void set(long deadlineNanos) {
 		DEADLINE.set(deadlineNanos);
 	}
 
-	static void clear() {
+	public static void clear() {
 		DEADLINE.remove();
 	}
 
 	/** 当前线程是不是在处理一次说了「最多等多久」的内部调用 */
-	static boolean active() {
+	public static boolean active() {
 		return DEADLINE.get() != null;
 	}
 
 	/** 调用方是不是已经不等了 */
-	static boolean passed() {
+	public static boolean passed() {
 		Long deadline = DEADLINE.get();
 		return deadline != null && deadline - System.nanoTime() <= 0;
 	}
@@ -38,7 +38,7 @@ final class InnerDeadline {
 	 * 离调用方不再等还剩多少秒，向上取整。已经过了也返回 1：给语句设时限时 0 表示不限，不能用。
 	 * 当前线程不在处理这样的调用时返回 0。
 	 */
-	static int secondsLeft() {
+	public static int secondsLeft() {
 		Long deadline = DEADLINE.get();
 		if (deadline == null) {
 			return 0;

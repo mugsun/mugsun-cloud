@@ -12,6 +12,7 @@ FROM maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eb
 WORKDIR /build
 COPY pom.xml ./
 COPY mugsun-cloud-config/ mugsun-cloud-config/
+COPY mugsun-cloud-rpc/ mugsun-cloud-rpc/
 COPY mugsun-cloud-common/ mugsun-cloud-common/
 COPY mugsun-cloud-service-api/ mugsun-cloud-service-api/
 COPY mugsun-cloud-ops-api/ mugsun-cloud-ops-api/

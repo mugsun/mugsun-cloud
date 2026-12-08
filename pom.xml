@@ -30,6 +30,7 @@
 
 	<modules>
 		<module>mugsun-cloud-config</module>
+		<module>mugsun-cloud-rpc</module>
 		<module>mugsun-cloud-common</module>
 		<module>mugsun-cloud-service-api</module>
 		<module>mugsun-cloud-ops-api</module>
@@ -134,6 +135,11 @@
 			<dependency>
 				<groupId>com.mugsun</groupId>
 				<artifactId>mugsun-cloud-config</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.mugsun</groupId>
+				<artifactId>mugsun-cloud-rpc</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 			<dependency>

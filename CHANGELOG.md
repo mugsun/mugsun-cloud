@@ -261,6 +261,11 @@
 - 审批流 AI 预审节点在微服务版打通：审批流服务经 `/inner/ai/flow/approval` 转交 ai 服务执行，移除原禁用拦阻
 - 内部调用查询时限扩展至 `JdbcTemplate`：`InnerJdbcTimeoutPostProcessor` 覆盖埋点库直连统计查询
 - Kubernetes Helm Chart（`deploy/k8s/helm/mugsun-cloud`）、独立业务服务模板（`examples/mugsun-cloud-biz-template`）与单体微服务响应对拍脚本（`scripts/boot_cloud_parity.py`）
+- 拆出零数据库依赖的内部通信内核模块 `mugsun-cloud-rpc`
+  - 迁出 `/inner` 零信任协议与泳道灰度核心，通过 `InnerTenantScope` SPI 与业务层解耦
+  - 新增声明式 `@InnerExchange`/`@InnerMethod`/`@InnerParam`、`InnerExchangeFactory` 自动降级与 `TypedInnerEndpoint`
+  - `InnerProperties` 新增轮换窗口旧密钥（`previous-secret`）与路径级调用方白名单（`allowed-callers`）
+  - `mugsun-cloud-system-api` 切换为仅依赖 `mugsun-cloud-rpc`，零 MyBatis/Flyway/Nacos/实体包袱
 
 ### 变更
 

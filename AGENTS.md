@@ -132,7 +132,7 @@ mugsun 后端的微服务版。业务代码来自 [mugsun-boot](https://github.c
 
 ## 服务之间的调用
 
-代码在 `mugsun-cloud-common/src/main/java/com/mugsun/cloud/common/inner`。部署要求见 [docs/deployment.md](./docs/deployment.md) 的第 4 节。
+代码在 `mugsun-cloud-rpc/src/main/java/com/mugsun/cloud/common/inner` 与 `mugsun-cloud-rpc/src/main/java/com/mugsun/cloud/rpc`（零数据库依赖，MyBatis/JDBC 查询超时拦截留在 `mugsun-cloud-common`）。部署要求见 [docs/deployment.md](./docs/deployment.md) 的第 4 节。
 
 - 提供接口：实现 `InnerEndpoint` 并注册成 Bean，路径登记在 `InnerPaths`。不要写成 Controller：`/inner` 下有 Controller 时服务拒绝启动。
 - 发起调用：用 `InnerClient`。对方是 gis、track、ai 时服务名从 `ServiceNames` 取；对方是从 core 里分出来的服务时，转发的类放在它的 api 模块里（见上面的 `mugsun-cloud-ops-api` 和 `mugsun-cloud-service-api`），服务名由 api 模块自己读配置。对方要去调大模型的用 `callSlow`。`reachable` 用来在调用之前判断对方在不在。

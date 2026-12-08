@@ -65,7 +65,7 @@ class LaneNamesTest {
 	 */
 	@Test
 	void sameConventionsAsTheServices() throws IOException {
-		Path source = Path.of("..", "mugsun-cloud-common", "src", "main", "java", "com", "mugsun", "cloud", "common",
+		Path source = Path.of("..", "mugsun-cloud-rpc", "src", "main", "java", "com", "mugsun", "cloud", "common",
 			"lane", "Lanes.java");
 		assertThat(source).as("服务那边放灰度约定的文件。搬了地方的话，这里要跟着改").isRegularFile();
 

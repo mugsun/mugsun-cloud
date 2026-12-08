@@ -2,6 +2,7 @@
 *
 !pom.xml
 !mugsun-cloud-config/
+!mugsun-cloud-rpc/
 !mugsun-cloud-common/
 !mugsun-cloud-service-api/
 !mugsun-cloud-ops-api/

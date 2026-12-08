@@ -7,8 +7,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.cfg.JsonNodeFeature;
 import com.fasterxml.jackson.databind.node.NullNode;
-import com.mugsun.boot.common.constant.MonitorConstants;
-import com.mugsun.boot.tenant.TenantContext;
 import com.mugsun.cloud.common.inner.InnerCallException.Kind;
 import com.mugsun.cloud.common.lane.InstanceLane;
 import com.mugsun.cloud.common.lane.LaneContext;
@@ -304,9 +302,9 @@ public class InnerClient {
 			InnerProtocol.signRequest(key, "POST", path, timestamp, nonce, self, serviceId, tenant, payload));
 		// 告诉对方这边最多等多久：过了这个时间这边已经按失败处理，它的查询不必再跑
 		headers.put(InnerProtocol.HEADER_WAIT, Long.toString(readTimeout.toMillis()));
-		String traceId = MDC.get(MonitorConstants.TRACE_MDC_KEY);
+		String traceId = MDC.get(InnerProtocol.TRACE_MDC_KEY);
 		if (traceId != null && TRACE_ID.matcher(traceId).matches()) {
-			headers.put(MonitorConstants.TRACE_HEADER, traceId);
+			headers.put(InnerProtocol.TRACE_HEADER, traceId);
 		}
 		// 灰度标记接着往后带。它不在签名里：对方只拿它决定再去调别的服务时找哪一组实例
 		if (lane != null) {
@@ -365,16 +363,20 @@ public class InnerClient {
 		throw new InnerCallException(Kind.FAILED, "调用 " + serviceId + " 的 " + path + " 失败：" + root.path("msg").asText());
 	}
 
+	/** 返回内部调用共用的 Jackson ObjectMapper，供声明式代理反序列化强类型 DTO 使用 */
+	public ObjectMapper objectMapper() {
+		return objectMapper;
+	}
+
 	/** 当前生效的租户：按某个租户过滤就传它的编号；不过滤（平台管理员看全部租户）传 -1；没有上下文就不调用 */
 	private static String currentTenant() {
-		Object[] ids;
+		String tenant;
 		try {
-			ids = TenantContext.resolveTenantIds();
+			tenant = InnerTenantScope.currentTenant();
 		} catch (RuntimeException e) {
 			throw new InnerCallException(Kind.FAILED, "当前没有租户上下文，不能发起内部调用", e);
 		}
-		String tenant = ids == null ? TenantContext.ALL : String.valueOf(ids[0]);
-		if (!InnerProtocol.TENANT.matcher(tenant).matches()) {
+		if (tenant == null || !InnerProtocol.TENANT.matcher(tenant).matches()) {
 			throw new InnerCallException(Kind.FAILED, "租户编号里有内部调用带不了的字符（只支持不含空白的 ASCII 字符，最长 64 个）");
 		}
 		return tenant;

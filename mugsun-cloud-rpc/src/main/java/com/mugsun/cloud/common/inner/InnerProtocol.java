@@ -33,6 +33,11 @@ final class InnerProtocol {
 
 	static final String HEADER_SIGNATURE = "X-Mugsun-Inner-Signature";
 
+	/** 链路追踪请求头名与日志 MDC 键名（与网关和各服务 TraceIdFilter 保持一致） */
+	static final String TRACE_HEADER = "X-Trace-Id";
+
+	static final String TRACE_MDC_KEY = "traceId";
+
 	/**
 	 * 调用方最多等多少毫秒。被调用方据此给处理这次调用时发出的查询设时限，调用方不等了，查询也不再跑。
 	 *

@@ -7,6 +7,9 @@ import org.springframework.util.unit.DataSize;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 服务之间互相调用（{@code /inner} 开头的接口）的配置，前缀 {@code mugsun.cloud.inner}。
@@ -27,6 +30,18 @@ public class InnerProperties implements InitializingBean {
 
 	/** 共享密钥。各服务必须一致；首尾的空白会去掉 */
 	private String secret = "";
+
+	/**
+	 * 轮换窗口期内的旧密钥（环境变量 {@code MUGSUN_INNER_PREVIOUS_SECRET}）。
+	 * 滚动换密钥期间配在这里：外发仍用 {@link #secret} 签名，入站同时接受新旧两把密钥并用命中的那把给响应签名，换完后清空即可。
+	 */
+	private String previousSecret = "";
+
+	/**
+	 * 可选的调用方白名单（路径 → 允许调用的服务名列表）。留空表示不额外限制；
+	 * 为某个敏感路径配置了列表后，只有列表里的服务（经 HMAC 验签通过后）才允许调用，其余返回 403。
+	 */
+	private Map<String, List<String>> allowedCallers = new LinkedHashMap<>();
 
 	/** 调用方和被调用方的机器时间最多差多少，超过就拒绝 */
 	private Duration clockSkew = Duration.ofSeconds(60);
@@ -79,6 +94,11 @@ public class InnerProperties implements InitializingBean {
 			throw new IllegalStateException("mugsun.cloud.inner.secret（环境变量 MUGSUN_INNER_SECRET）至少要 "
 				+ MIN_SECRET_LENGTH + " 个字符，现在只有 " + secret.length() + " 个。可以用 openssl rand -hex 32 生成一个");
 		}
+		previousSecret = previousSecret == null ? "" : previousSecret.strip();
+		if (!previousSecret.isEmpty() && previousSecret.length() < MIN_SECRET_LENGTH) {
+			throw new IllegalStateException("mugsun.cloud.inner.previous-secret 至少要 "
+				+ MIN_SECRET_LENGTH + " 个字符，现在只有 " + previousSecret.length() + " 个");
+		}
 		requirePositive("clock-skew", clockSkew);
 		if (clockSkew.compareTo(MAX_CLOCK_SKEW) > 0) {
 			throw new IllegalStateException("mugsun.cloud.inner.clock-skew 最大 " + MAX_CLOCK_SKEW.toMinutes() + " 分钟");
@@ -126,6 +146,25 @@ public class InnerProperties implements InitializingBean {
 		return secret.getBytes(StandardCharsets.UTF_8);
 	}
 
+	boolean hasPreviousKey() {
+		return !previousSecret.isEmpty();
+	}
+
+	byte[] previousKey() {
+		return previousSecret.getBytes(StandardCharsets.UTF_8);
+	}
+
+	boolean isCallerAllowed(String path, String caller) {
+		if (allowedCallers == null || allowedCallers.isEmpty()) {
+			return true;
+		}
+		List<String> allowed = allowedCallers.get(path);
+		if (allowed == null || allowed.isEmpty()) {
+			return true;
+		}
+		return allowed.contains(caller);
+	}
+
 	/** 一个内部接口的名额里同一个租户最多占几个：配了就用配的，没配就留出四分之一、至少 1 个给别的租户 */
 	int perTenantLimit() {
 		if (maxConcurrentPerTenant > 0) {
@@ -136,6 +175,22 @@ public class InnerProperties implements InitializingBean {
 
 	public void setSecret(String secret) {
 		this.secret = secret;
+	}
+
+	public String getPreviousSecret() {
+		return previousSecret;
+	}
+
+	public void setPreviousSecret(String previousSecret) {
+		this.previousSecret = previousSecret;
+	}
+
+	public Map<String, List<String>> getAllowedCallers() {
+		return allowedCallers;
+	}
+
+	public void setAllowedCallers(Map<String, List<String>> allowedCallers) {
+		this.allowedCallers = allowedCallers == null ? new LinkedHashMap<>() : new LinkedHashMap<>(allowedCallers);
 	}
 
 	public Duration getClockSkew() {

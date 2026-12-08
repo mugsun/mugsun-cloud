@@ -119,6 +119,11 @@
 			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-cloud-config</artifactId>
 		</dependency>
+		<!-- 内部通信内核：零数据库依赖的零信任 /inner 协议、泳道灰度与声明式 @InnerExchange -->
+		<dependency>
+			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-cloud-rpc</artifactId>
+		</dependency>
 
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

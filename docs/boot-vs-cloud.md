@@ -11,9 +11,9 @@
 | 一 | 同一件事，两边各有一个实现 | 12 处 |
 | 二 | 业务上两边做法不同 | 1 处 |
 | 三 | 单体版有、这边不带的类 | 1 个 |
-| 四 | 只有微服务版才有的类 | 113 个 |
+| 四 | 只有微服务版才有的类 | 124 个 |
 
-微服务版手写的类一共 140 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
+微服务版手写的类一共 151 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
 
 ## 这一页怎么保持是对的
 
@@ -200,7 +200,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 
 另外有两样也不同步：单体版的打包模块 `mugsun-boot-server`（只有 pom 和测试），和各模块的测试代码。业务测试在 mugsun-boot 里跑。
 
-## 四、只有微服务版才有的类（113 个）
+## 四、只有微服务版才有的类（124 个）
 
 单体版是一个进程，用不着这些。每个类后面的话是它类注释的第一句。
 
@@ -218,9 +218,9 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `LogSecretsMasking`：把 `LogSecrets` 接到日志的出口上：给每个写日志的出口（控制台、日志文件）的格式外面包一层 `MaskedLayout`。
   - `MaskedLayout`：包在原来的格式外面：一行日志照原样排好以后，整行过一遍 `LogSecrets.mask` 再交出去。
 
-### mugsun-cloud-common（33 个）
+### mugsun-cloud-rpc（26 个）
 
-各服务都带的公共层里手写的部分：服务之间的内部调用、灰度标记、机器号、几个实例之间同步内存里的状态、启动和停止的顺序。
+零数据库依赖的内部通信内核：HMAC 双向验签、双密钥滚动轮换、调用方白名单、防重放、租户级熔断与公平队列、全链路灰度与声明式 @InnerExchange 代理。
 
 - `common.inner`
   - `InnerBreakers`：调用方这边的熔断：替同一个租户调同一个实例的同一个接口接连失败够多次，就先不调它、直接报失败，过一会儿放一个请求去试。
@@ -230,20 +230,38 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `InnerDeadline`：当前线程正在处理的那次内部调用，调用方最多等到什么时候。
   - `InnerEndpoint`：一个只给别的服务调用的接口。
   - `InnerGate`：一个内部接口的名额：同时最多放 `limit` 个请求进去处理，其中同一个租户最多 `perTenant` 个。
-  - `InnerJdbcTimeoutPostProcessor`：为所有数据源（含 `JdbcTemplate` 直连的埋点库）补齐内部调用查询时限：使用子类代理保留 `FlexDataSource` 等具体类型，且仅在 `InnerDeadline.active()` 为 true 时代理连接，对非内部调用零开销。
   - `InnerMappingGuard`：启动时检查：不允许有 Controller 挂在 `/inner` 下，有就拒绝启动。
   - `InnerNonceStore`：记住最近用过的随机串，让同一个请求不能被重放第二次。
   - `InnerPaths`：现有的内部接口。
   - `InnerProperties`：服务之间互相调用（`/inner` 开头的接口）的配置，前缀 `mugsun.cloud.inner`。
   - `InnerProtocol`：内部调用的约定：请求头叫什么、每个值允许什么字符、签名怎么算。
-  - `InnerQueryTimeout`：处理内部调用期间发出的查询，最多跑到调用方不再等为止。
   - `InnerRequestFilter`：`/inner` 下的请求全部由这个过滤器处理：验签通过就调用对应的 `InnerEndpoint`，不通过就拒绝，不再往后传。
+  - `InnerTenantScope`：内部调用的租户上下文桥接点：让 `mugsun-cloud-rpc` 无需依赖业务公共层的租户实现，运行时通过 `ServiceLoader` 自动接入业务租户上下文，未接入时退回本类自带的线程局部租户上下文。
   - `ServiceNames`：可选服务在注册中心里的名字，发起内部调用时用。
 - `common.lane`
   - `InstanceLane`：这个实例自己的灰度标记（`mugsun.cloud.lane`，环境变量 `MUGSUN_LANE`）。
   - `LaneContext`：当前这次请求的灰度标记。
   - `LaneFilter`：把网关写在请求头 `Lanes.HEADER` 里的灰度标记记成当前请求的标记，处理完清掉。
   - `Lanes`：灰度标记（代码里叫 lane）的约定，和按标记挑实例的规则。
+- `rpc`
+  - `InnerExchange`：声明一个强类型零信任内部调用接口：底层自动走 `com.mugsun.cloud.common.inner.InnerClient` 的 HMAC 双向验签、防重放、租户级熔断与全链路灰度，无需引入 OpenFeign，也无需手写 `JsonNode` 解析样板。
+  - `InnerExchangeFactory`：声明式内部调用代理工厂：为标注了 `InnerExchange` 的接口生成 JDK 动态代理，自动完成参数序列化、调用 `InnerClient`、按泛型强类型反序列化以及零样板自动降级。
+  - `InnerFallback`：声明式内部调用在遭遇 `com.mugsun.cloud.common.inner.InnerCallException`（网络、超时、熔断、对方忙或未部署）时的降级策略。
+  - `InnerMethod`：绑定声明式内部调用方法对应的 `/inner/...` 路径与降级策略。
+  - `InnerParam`：声明式内部调用方法的请求体字段名：多参方法或单标量参数标注后，自动拼装成 JSON 对象字段发出。
+  - `MugsunCloudRpcAutoConfiguration`：内部通信内核自动配置：当容器存在 `InnerClient` 时自动注册 `InnerExchangeFactory`。
+  - `TypedInnerEndpoint`：强类型内部接口适配器：把 `InnerCall` 的 `JsonNode` 请求体自动反序列化为强类型请求对象（如 Java `record`），让被调服务端写一个 `InnerEndpoint` 只需数行代码，告别手工拆字段。
+
+### mugsun-cloud-common（17 个）
+
+各服务都带的公共层里手写的部分：查询超时拦截、机器号、几个实例之间同步内存里的状态、启动和停止的顺序、业务租户上下文桥接。
+
+- `common.inner`
+  - `BootInnerTenantProvider`：将 `InnerTenantScope` 桥接到业务层 `TenantContext`，通过 `META-INF/services` 自动发现。
+  - `InnerJdbcTimeoutPostProcessor`：为所有数据源（含 `JdbcTemplate` 直连的埋点库）补齐内部调用查询时限：使用子类代理保留 `FlexDataSource` 等具体类型，且仅在 `InnerDeadline.active()` 为 true 时代理连接，对非内部调用零开销。
+  - `InnerQueryTimeout`：处理内部调用期间发出的查询，最多跑到调用方不再等为止。
+- `common.lane`
+  - `NacosInstanceLaneCustomizer`：在实例向 Nacos 注册时，把 `InstanceLane` 里的灰度标记写入 Nacos 实例元数据。
 - `common.machine`
   - `MachineNumber`：机器号：每个实例启动时领一个别的实例没在用的号，生成主键时带上它，几个实例同时生成的主键就不会相同。
   - `MachineNumberIdGenerators`：把机器号交给生成主键的三处。
@@ -441,14 +459,15 @@ ai 服务的启动入口，和启动时的检查。
   - `DeskApiAutoConfiguration`：依赖了这个模块的服务自动得到的 Bean：服务自己没有取公告的实现时，用转给工作台服务的那两个。
   - `DeskCaller`：对工作台服务发内部调用时，两个转发类共用的部分：认服务名、在请求里写上是谁在看、把没调成变成给用户看的话。
 
-### mugsun-cloud-system-api（3 个）
+### mugsun-cloud-system-api（4 个）
 
 system 服务给业务微服务调用的那一层：按编号查用户非敏感摘要、按字典编码查字典项，带降级重载。
 
 - `api.system`
   - `SystemApi`：system 内部接口两端约好的字段名和数据结构：用户非敏感摘要与字典项。
-  - `SystemApiAutoConfiguration`：依赖了 system-api 的服务自动得到 `SystemApiClient`，按配置名向 system 服务发起内部查询。
-  - `SystemApiClient`：业务微服务向 system 服务查询用户摘要与字典项的远程客户端，提供抛错与显式降级两套方法。
+  - `SystemApiAutoConfiguration`：依赖了 system-api 的服务自动得到声明式 `SystemInnerExchange` 与 `SystemApiClient`，零数据库依赖。
+  - `SystemApiClient`：业务微服务向 system 服务查询用户摘要与字典项的远程客户端，底层委托声明式 `SystemInnerExchange` 代理执行。
+  - `SystemInnerExchange`：system 服务声明式内部调用契约：基于 `InnerExchange` 自动完成参数序列化、HMAC 验签与强类型反序列化。
 
 ### mugsun-cloud-biz-template（2 个）
 
