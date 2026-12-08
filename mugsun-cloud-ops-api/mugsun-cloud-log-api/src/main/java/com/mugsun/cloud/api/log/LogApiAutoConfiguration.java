@@ -8,6 +8,7 @@ import com.mugsun.boot.log.spi.LoginLogSink;
 import com.mugsun.boot.log.spi.OperLogSink;
 import com.mugsun.boot.log.spi.UsualLogSink;
 import com.mugsun.cloud.rpc.InnerExchangeFactory;
+import com.mugsun.cloud.rpc.MugsunCloudRpcAutoConfiguration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -18,7 +19,7 @@ import org.springframework.context.annotation.Bean;
  * 日志远程调用自动配置：依赖 {@code mugsun-cloud-log-api} 的业务服务自动把六类日志写入与清理转发到日志服务；
  * 日志服务自身已有本地落库实现，按 {@link ConditionalOnMissingBean} 自动让位，零本机 HTTP 回环。
  */
-@AutoConfiguration
+@AutoConfiguration(after = MugsunCloudRpcAutoConfiguration.class)
 public class LogApiAutoConfiguration {
 
 	static final String SERVICE_ID_KEY = "mugsun.cloud.log.service-id";

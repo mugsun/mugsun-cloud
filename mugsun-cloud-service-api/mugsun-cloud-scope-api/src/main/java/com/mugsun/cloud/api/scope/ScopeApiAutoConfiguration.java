@@ -9,6 +9,7 @@ import com.mugsun.boot.system.spi.ParamLookupPort;
 import com.mugsun.boot.tenant.spi.TenantLookupPort;
 import com.mugsun.cloud.common.sync.SharedStateListener;
 import com.mugsun.cloud.rpc.InnerExchangeFactory;
+import com.mugsun.cloud.rpc.MugsunCloudRpcAutoConfiguration;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -20,7 +21,7 @@ import org.springframework.context.annotation.Bean;
  * 核心治理端口远程自动配置：非 system 微服务自动注入七类远程实现；
  * system 服务内已有本地查库实现，按 {@link ConditionalOnMissingBean} 自动让位，零本机 HTTP 回环。
  */
-@AutoConfiguration
+@AutoConfiguration(after = MugsunCloudRpcAutoConfiguration.class)
 public class ScopeApiAutoConfiguration {
 
 	static final String SERVICE_ID_KEY = "mugsun.cloud.system.service-id";

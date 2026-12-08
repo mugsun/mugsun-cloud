@@ -22,8 +22,10 @@ import static org.mockito.Mockito.mock;
 class LogApiAutoConfigurationTest {
 
 	private final ApplicationContextRunner runner = new ApplicationContextRunner()
-		.withConfiguration(AutoConfigurations.of(LogApiAutoConfiguration.class))
-		.withBean(InnerExchangeFactory.class, () -> new InnerExchangeFactory(mock(InnerClient.class), new ObjectMapper()));
+		.withConfiguration(AutoConfigurations.of(LogApiAutoConfiguration.class,
+			com.mugsun.cloud.rpc.MugsunCloudRpcAutoConfiguration.class))
+		.withBean(InnerClient.class, () -> mock(InnerClient.class))
+		.withBean(ObjectMapper.class, ObjectMapper::new);
 
 	@Test
 	void registersAllRemoteSinksWhenNoLocalBeanPresent() {
