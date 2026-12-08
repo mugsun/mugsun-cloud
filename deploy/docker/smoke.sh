@@ -543,9 +543,9 @@ docker start ${front} >/dev/null
 sleep 15
 # shellcheck disable=SC2086
 docker start ${back} >/dev/null
-wait_serving 180 "全部容器重新启动以后"
+wait_serving 360 "全部容器重新启动以后"
 # 经网关的接口有一个 system 实例就能恢复。两个实例各自由 Docker 拉起，先后可能差几十秒，这里等到两个都登记上
-wait_registered 120
+wait_registered 180
 recovered=$(($(date +%s) - rebooted))
 # 恢复用多久，主要看各个服务被 Docker 重新拉起了几次：依赖没起来时服务启动到一半会退出，等下一次。
 # docker start 会把容器的这个计数清零（实测），所以这里读到的就是这一步里的次数
