@@ -15,5 +15,6 @@
 	<modules>
 		<module>mugsun-cloud-resource-api</module>
 		<module>mugsun-cloud-flow-api</module>
+		<module>mugsun-cloud-log-api</module>
 	</modules>
 </project>

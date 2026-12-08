@@ -42,6 +42,27 @@ public final class InnerPaths {
 	/** system 服务提供：按字典编码查字典项列表，给业务微服务做编码翻译用 */
 	public static final String SYSTEM_DICT_ITEMS = "/inner/system/dict/items";
 
+	/** log 服务提供：写入一条操作日志（串行落链），给各业务服务操作审计切面用 */
+	public static final String LOG_OPER = "/inner/log/oper";
+
+	/** log 服务提供：写入一条接口访问日志，给各业务服务 ApiLogFilter 用 */
+	public static final String LOG_API = "/inner/log/api";
+
+	/** log 服务提供：写入一条异常错误日志，给各业务服务 ErrorLogRecorder 用 */
+	public static final String LOG_ERROR = "/inner/log/error";
+
+	/** log 服务提供：写入一条登录日志，给 auth 登录服务用 */
+	public static final String LOG_LOGIN = "/inner/log/login";
+
+	/** log 服务提供：写入一条通用业务日志，给各业务服务 UsualLogService 用 */
+	public static final String LOG_USUAL = "/inner/log/usual";
+
+	/** log 服务提供：写入一条数据变更审计日志，给各业务服务 AuditService 用 */
+	public static final String LOG_AUDIT = "/inner/log/audit";
+
+	/** log 服务提供：按保留天数清理过期日志并回写锚点，给 job 定时任务服务用 */
+	public static final String LOG_CLEAN = "/inner/log/clean";
+
 	private InnerPaths() {
 	}
 }

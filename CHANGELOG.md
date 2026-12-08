@@ -21,6 +21,10 @@
 
 ### 新增
 
+- 新增 `mugsun-cloud-log-api` 并完成六类日志写入与清理收归 `mugsun-cloud-log`
+  - 各业务服务通过有界虚拟线程异步投递日志到日志服务，消除跨服务日志写锁竞争
+  - 日志服务本地实现自动让位，零本机 HTTP 回环；公共层移除 6 个日志 Mapper 与
+    `BizCustomerMapper`、`LocalFileAccessFilter`（公共层 Mapper 28 → 21）
 - 工程骨架：父 pom、公共层、system 服务、网关，版本与 mugsun-boot 对齐
 - 同步脚本 `scripts/sync_from_boot.py`：业务代码从 mugsun-boot 原样复制
   - 同步来的代码放在各模块的 `src/boot`，来源提交记在 `boot-sync.lock.json`

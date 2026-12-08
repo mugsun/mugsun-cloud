@@ -13,10 +13,16 @@
       "datascope",
       "security",
       "config",
-      "cache",
-      "datasource"
+      "cache"
     ],
     "commonClasses": [
+      "datasource.JdbcUrlMasker",
+      "datasource.TenantDataSourceRegistry",
+      "datasource.TenantDatasourceService",
+      "datasource.TenantRouted",
+      "datasource.TenantRoutedAspect",
+      "datasource.entity.SysTenantDatasource",
+      "datasource.mapper.SysTenantDatasourceMapper",
       "auth.MugsunStpInterface",
       "auth.IpRegionService",
       "auth.IpRegionProperties",
@@ -27,9 +33,7 @@
       "log.AutoAuditAspect",
       "log.OperLogProperties",
       "log.AuditField",
-      "log.mapper.SysDataAuditMapper",
-      "log.mapper.SysLoginLogMapper",
-      "log.mapper.SysUsualLogMapper",
+      "log.spi.**",
       "monitor.TraceIdFilter",
       "monitor.ActuatorAuthFilter",
       "monitor.ApiLogFilter",
@@ -46,7 +50,6 @@
       "demo.DemoSchemaGuard",
       "message.MessageService",
       "websocket.RedisWsMessageSender",
-      "system.file.LocalFileAccessFilter",
       "gen.AiModelService",
       "gen.GenAiDraftEnhancer",
       "gen.GenNaming",
@@ -90,8 +93,20 @@
         "target": "mugsun-cloud-ops/mugsun-cloud-log",
         "classes": [
           "log.controller.*",
+          "log.OperationLogService",
+          "log.LoginLogService",
+          "log.LocalUsualLogSink",
+          "log.LocalDataAuditSink",
+          "log.entity.*",
+          "log.mapper.*",
           "monitor.controller.ApiLogController",
-          "monitor.controller.ErrorLogController"
+          "monitor.controller.ErrorLogController",
+          "monitor.ApiLogService",
+          "monitor.ErrorLogService",
+          "monitor.LocalLogCleanPort",
+          "monitor.entity.*",
+          "monitor.mapper.*",
+          "demo.LogDataSourceRouter"
         ]
       },
       {
@@ -198,7 +213,6 @@
           "system.service.SocialService",
           "system.entity.SysUserOauth",
           "system.mapper.SysUserOauthMapper",
-          "log.LoginLogService",
           "client.ClientService"
         ]
       }

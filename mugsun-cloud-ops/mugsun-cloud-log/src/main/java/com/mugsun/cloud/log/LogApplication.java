@@ -12,9 +12,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 /**
  * 日志服务启动入口。
  *
- * <p>这个服务管六类日志（操作、登录、通用、数据变更、访问、错误）的查询和处理接口，接口是从 mugsun-boot 的核心模块里分出来的，
- * 分哪几个类写在 {@code scripts/sync-rules.json} 的 {@code core.services} 里。日志不经过这个服务写入：各服务连的是同一个主库，
- * 产生日志的服务自己写库（写库的代码在公共层），这个服务只读，外加错误日志的处理和登录日志页上的解锁账号。
+ * <p>这个服务独占六类日志（操作、登录、通用、数据变更、访问、错误）的写入、查询、清理与操作日志哈希链维护：
+ * 其余业务服务不再持有任何日志表实体与 Mapper，通过 {@code mugsun-cloud-log-api} 异步投递到本服务的内部端点统一落库。
  *
  * <p>注解和 mugsun-boot 的 {@code MugsunApplication} 保持一致，区别有两处：扫描范围多了微服务版自己的包；
  * 没有 {@code @EnableFileStorage}，文件存储不在这个服务里。boot 的启动类改了注解时，这里要跟着改。

@@ -159,6 +159,11 @@
 			</dependency>
 			<dependency>
 				<groupId>com.mugsun</groupId>
+				<artifactId>mugsun-cloud-log-api</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.mugsun</groupId>
 				<artifactId>mugsun-cloud-desk-api</artifactId>
 				<version>${project.version}</version>
 			</dependency>

@@ -17,6 +17,10 @@
 			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-cloud-common</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-cloud-log-api</artifactId>
+		</dependency>
 		<!-- 短信在文件和短信服务里。短信登录和两步验证要发短信、验短信验证码，依赖它的 api 模块就能调过去 -->
 		<dependency>
 			<groupId>com.mugsun</groupId>

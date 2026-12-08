@@ -28,6 +28,10 @@
 			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-cloud-common</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-cloud-log-api</artifactId>
+		</dependency>
 		<!-- PowerJob 的执行器和客户端：执行器只在这个服务上启动，管理接口经客户端去调度中心增删改查任务。从 system 挪到了这里 -->
 		<dependency>
 			<groupId>tech.powerjob</groupId>

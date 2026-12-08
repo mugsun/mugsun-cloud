@@ -99,6 +99,62 @@
       "why": "单体版里审批流的 AI 预审节点监听器直接调同进程里的 AI 应用执行器；微服务版里审批流在审批流服务，AI 应用在 ai 服务。",
       "same": "审批流服务把 AI 应用编号、实例租户、发起人、白名单筛选后的输入和超时上限发给 ai 服务的内部接口，那边执行的是单体版同一份 LocalAiFlowApprovalPort；ai 服务不在线或调用失败时返回失败结果，由监听器按节点配置的 onFailure 策略处理。",
       "tests": ["RemoteAiFlowApprovalPortTest", "AiFlowApprovalEndpointTest"]
+    },
+    "com.mugsun.cloud.api.log.RemoteOperLogSink": {
+      "title": "业务服务异步投递操作审计日志",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.log.LogDispatchExecutor", "com.mugsun.cloud.api.log.LogInnerExchange", "com.mugsun.cloud.log.LogIngestEndpoints"],
+      "why": "单体版里操作日志切面直接调同进程的 OperationLogService 串行写库落链；微服务版里六类日志表和哈希链由 log 服务独占，其余业务服务不再持有日志实体与 Mapper。",
+      "same": "业务服务通过有界虚拟线程把操作日志条目异步投递给 log 服务的内部端点，那边执行单体版同一份 OperationLogService 串行落链；在途满载或 log 服务不可用时告警丢弃，不阻塞业务请求。",
+      "tests": ["RemoteLogSinksTest", "LogApiAutoConfigurationTest", "LogIngestEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.log.RemoteApiLogSink": {
+      "title": "业务服务异步投递接口访问日志",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.log.LogDispatchExecutor", "com.mugsun.cloud.api.log.LogInnerExchange", "com.mugsun.cloud.log.LogIngestEndpoints"],
+      "why": "单体版里 ApiLogFilter 直接调同进程的 ApiLogService 写库；微服务版里接口访问日志由 log 服务统一落库。",
+      "same": "各业务服务把访问日志条目异步投递给 log 服务内部端点，那边执行单体版同一份 ApiLogService；在途满载或 log 服务不可用时告警丢弃，不影响接口响应。",
+      "tests": ["RemoteLogSinksTest", "LogApiAutoConfigurationTest", "LogIngestEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.log.RemoteErrorLogSink": {
+      "title": "业务服务异步投递异常错误日志",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.log.LogDispatchExecutor", "com.mugsun.cloud.api.log.LogInnerExchange", "com.mugsun.cloud.log.LogIngestEndpoints"],
+      "why": "单体版里 ErrorLogRecorder 直接调同进程的 ErrorLogService 写库；微服务版里异常日志由 log 服务统一落库。",
+      "same": "各业务服务把异常日志条目异步投递给 log 服务内部端点，那边执行单体版同一份 ErrorLogService；匿名请求无租户时按全租户约定值投递，失败只告警不二次抛错。",
+      "tests": ["RemoteLogSinksTest", "LogApiAutoConfigurationTest", "LogIngestEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.log.RemoteLoginLogSink": {
+      "title": "登录服务异步投递登录日志",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.log.LogDispatchExecutor", "com.mugsun.cloud.api.log.LogInnerExchange", "com.mugsun.cloud.log.LogIngestEndpoints"],
+      "why": "单体版里登录流程直接调同进程的 LoginLogService 写库；微服务版里登录服务与日志服务拆分，登录服务不再持有 SysLoginLog 实体与 Mapper。",
+      "same": "auth 服务把登录成败条目携带租户异步投递给 log 服务内部端点，那边执行单体版同一份 LoginLogService；log 服务不可用时只告警不阻断用户登录。",
+      "tests": ["RemoteLogSinksTest", "LogApiAutoConfigurationTest", "LogIngestEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.log.RemoteUsualLogSink": {
+      "title": "业务服务异步投递通用业务日志",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.log.LogDispatchExecutor", "com.mugsun.cloud.api.log.LogInnerExchange", "com.mugsun.cloud.log.LogIngestEndpoints"],
+      "why": "单体版里 UsualLogService 直接写 sys_usual_log；微服务版里通用日志表由 log 服务独占。",
+      "same": "各业务服务把通用日志条目异步投递给 log 服务内部端点，那边执行单体版同一份 LocalUsualLogSink；在途满载或 log 服务不可用时告警丢弃。",
+      "tests": ["RemoteLogSinksTest", "LogApiAutoConfigurationTest", "LogIngestEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.log.RemoteDataAuditSink": {
+      "title": "业务服务异步投递数据变更审计",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.log.LogDispatchExecutor", "com.mugsun.cloud.api.log.LogInnerExchange", "com.mugsun.cloud.log.LogIngestEndpoints"],
+      "why": "单体版里 AuditService 直接写 sys_data_audit；微服务版里数据变更审计表由 log 服务独占。",
+      "same": "业务服务把字段前后变更条目异步投递给 log 服务内部端点，那边执行单体版同一份 LocalDataAuditSink；在途满载或 log 服务不可用时告警丢弃。",
+      "tests": ["RemoteLogSinksTest", "LogApiAutoConfigurationTest", "LogIngestEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.log.RemoteLogCleanPort": {
+      "title": "定时任务服务委托日志服务清理过期日志",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.log.LogInnerExchange", "com.mugsun.cloud.log.LogIngestEndpoints"],
+      "why": "单体版里 LogCleanJob 直接删日志表并回写操作日志哈希链截断锚点；微服务版里定时任务在 job 服务，日志表在 log 服务。",
+      "same": "job 服务按平台全租户作用域同步调用 log 服务的清理内部端点，那边执行单体版同一份 LocalLogCleanPort 并返回各表清理条数。",
+      "tests": ["RemoteLogSinksTest", "LogApiAutoConfigurationTest", "LogIngestEndpointsTest"]
     }
   },
   "differs": [
@@ -127,7 +183,7 @@
     "mugsun-cloud-service/mugsun-cloud-ai": "ai 服务的启动入口，和启动时的检查。",
     "mugsun-cloud-service/mugsun-cloud-desk": "工作台服务：通知公告（管理、我的通知、手机端的公告）和登录后首页的工作台（概览、快捷入口）。业务类是同步来的，手写的有启动入口、接收两个内部调用（首页要的公告、按标题找公告）的一端。",
     "mugsun-cloud-ops/mugsun-cloud-admin": "监控中心：一个页面看网关和各服务的每个实例在不在线。",
-    "mugsun-cloud-ops/mugsun-cloud-log": "日志服务：六类日志的查询和处理。接口类是同步来的，手写的只有启动入口。",
+    "mugsun-cloud-ops/mugsun-cloud-log": "日志服务：独占六类日志的写入、查询、清理与操作日志哈希链维护。业务类是同步来的，手写的是启动入口和接收七类日志内部调用的端点。",
     "mugsun-cloud-ops/mugsun-cloud-report": "报表服务：报表的定义和预览。接口类、实体和 Mapper 是同步来的，手写的只有启动入口。",
     "mugsun-cloud-ops/mugsun-cloud-develop": "代码生成服务：代码生成、数据建模和在线表单。业务类和代码模板是同步来的，手写的是启动入口和请 ai 服务出建模草稿的转发。",
     "mugsun-cloud-ops/mugsun-cloud-job": "定时任务服务：定时任务和调度中心的管理接口、平台自带的任务处理器、按保留期清理日志。业务类是同步来的，手写的只有启动入口。",
@@ -135,6 +191,7 @@
     "mugsun-cloud-ops/mugsun-cloud-flow": "审批流服务：流程定义和设计、发起、待办、办理、流转记录，手机端的待办。业务类是同步来的，手写的有启动入口、接收取待办内部调用的一端、拦 AI 预审节点的两个类。",
     "mugsun-cloud-ops-api/mugsun-cloud-resource-api": "文件和短信服务给别的服务调用的那一层：把发短信、验短信验证码转给文件和短信服务的类，和两端约好的字段名。",
     "mugsun-cloud-ops-api/mugsun-cloud-flow-api": "审批流服务给别的服务调用的那一层：把取待办转给审批流服务的类，和两端约好的字段名。",
+    "mugsun-cloud-ops-api/mugsun-cloud-log-api": "日志服务给别的服务调用的那一层：通过有界虚拟线程异步投递六类日志到日志服务，并同步转发过期日志清理；日志服务内自动让位避免回环。",
     "mugsun-cloud-service-api/mugsun-cloud-desk-api": "工作台服务给别的服务调用的那一层：把取首页要的公告、按标题找公告转给工作台服务的类，和两端约好的字段名。",
     "mugsun-cloud-service-api/mugsun-cloud-system-api": "system 服务给业务微服务调用的那一层：按编号查用户非敏感摘要、按字典编码查字典项，带降级重载。",
     "examples/mugsun-cloud-biz-template": "独立业务微服务扩展模板：演示外部业务服务接入 Nacos、网关、权限、多租户与 system-api 内部调用。"

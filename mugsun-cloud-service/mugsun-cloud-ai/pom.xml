@@ -38,6 +38,10 @@
 			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-cloud-common</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-cloud-log-api</artifactId>
+		</dependency>
 		<!-- 以下与 mugsun-boot-ai 的依赖一致 -->
 		<dependency>
 			<groupId>org.apache.tika</groupId>

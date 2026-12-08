@@ -8,12 +8,12 @@
 
 | | 是什么 | 现在有多少 |
 | --- | --- | --- |
-| 一 | 同一件事，两边各有一个实现 | 12 处 |
+| 一 | 同一件事，两边各有一个实现 | 19 处 |
 | 二 | 业务上两边做法不同 | 1 处 |
 | 三 | 单体版有、这边不带的类 | 1 个 |
-| 四 | 只有微服务版才有的类 | 124 个 |
+| 四 | 只有微服务版才有的类 | 125 个 |
 
-微服务版手写的类一共 151 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
+微服务版手写的类一共 162 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
 
 ## 这一页怎么保持是对的
 
@@ -41,7 +41,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 2. 第一节、第二节的每一处都有测试，名字列在各自下面。
 3. 同一组请求分别发给单体版和微服务版，逐个对比返回的结果：**还没有做**，排在各模块拆完以后。
 
-## 一、同一件事，两边各有一个实现（12 处）
+## 一、同一件事，两边各有一个实现（19 处）
 
 单体版里各模块在同一个进程里，互相直接调用。微服务版里它们在不同的服务里，所以同一个接口这边另写了一个实现。接口本身在同步来的代码里，两边用的是同一个。做法有两种：
 
@@ -179,6 +179,83 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 - 怎么保证一样：审批流服务把 AI 应用编号、实例租户、发起人、白名单筛选后的输入和超时上限发给 ai 服务的内部接口，那边执行的是单体版同一份 LocalAiFlowApprovalPort；ai 服务不在线或调用失败时返回失败结果，由监听器按节点配置的 onFailure 策略处理。
 - 测试：`RemoteAiFlowApprovalPortTest`、`AiFlowApprovalEndpointTest`
 
+### 13. 业务服务异步投递操作审计日志
+
+- 接口：`log.spi.OperLogSink`（同步在 mugsun-cloud-common）
+- 单体版的实现：`log.OperationLogService`（同步在 mugsun-cloud-log）
+- 微服务版的实现：`api.log.RemoteOperLogSink`（mugsun-cloud-log-api）
+- 一起用到的手写类：`api.log.LogDispatchExecutor`（mugsun-cloud-log-api）、`api.log.LogInnerExchange`（mugsun-cloud-log-api）、`log.LogIngestEndpoints`（mugsun-cloud-log）
+- 为什么另写：单体版里操作日志切面直接调同进程的 OperationLogService 串行写库落链；微服务版里六类日志表和哈希链由 log 服务独占，其余业务服务不再持有日志实体与 Mapper。
+- 做法：转给对方服务
+- 怎么保证一样：业务服务通过有界虚拟线程把操作日志条目异步投递给 log 服务的内部端点，那边执行单体版同一份 OperationLogService 串行落链；在途满载或 log 服务不可用时告警丢弃，不阻塞业务请求。
+- 测试：`RemoteLogSinksTest`、`LogApiAutoConfigurationTest`、`LogIngestEndpointsTest`
+
+### 14. 业务服务异步投递接口访问日志
+
+- 接口：`log.spi.ApiLogSink`（同步在 mugsun-cloud-common）
+- 单体版的实现：`monitor.ApiLogService`（同步在 mugsun-cloud-log）
+- 微服务版的实现：`api.log.RemoteApiLogSink`（mugsun-cloud-log-api）
+- 一起用到的手写类：`api.log.LogDispatchExecutor`（mugsun-cloud-log-api）、`api.log.LogInnerExchange`（mugsun-cloud-log-api）、`log.LogIngestEndpoints`（mugsun-cloud-log）
+- 为什么另写：单体版里 ApiLogFilter 直接调同进程的 ApiLogService 写库；微服务版里接口访问日志由 log 服务统一落库。
+- 做法：转给对方服务
+- 怎么保证一样：各业务服务把访问日志条目异步投递给 log 服务内部端点，那边执行单体版同一份 ApiLogService；在途满载或 log 服务不可用时告警丢弃，不影响接口响应。
+- 测试：`RemoteLogSinksTest`、`LogApiAutoConfigurationTest`、`LogIngestEndpointsTest`
+
+### 15. 业务服务异步投递异常错误日志
+
+- 接口：`log.spi.ErrorLogSink`（同步在 mugsun-cloud-common）
+- 单体版的实现：`monitor.ErrorLogService`（同步在 mugsun-cloud-log）
+- 微服务版的实现：`api.log.RemoteErrorLogSink`（mugsun-cloud-log-api）
+- 一起用到的手写类：`api.log.LogDispatchExecutor`（mugsun-cloud-log-api）、`api.log.LogInnerExchange`（mugsun-cloud-log-api）、`log.LogIngestEndpoints`（mugsun-cloud-log）
+- 为什么另写：单体版里 ErrorLogRecorder 直接调同进程的 ErrorLogService 写库；微服务版里异常日志由 log 服务统一落库。
+- 做法：转给对方服务
+- 怎么保证一样：各业务服务把异常日志条目异步投递给 log 服务内部端点，那边执行单体版同一份 ErrorLogService；匿名请求无租户时按全租户约定值投递，失败只告警不二次抛错。
+- 测试：`RemoteLogSinksTest`、`LogApiAutoConfigurationTest`、`LogIngestEndpointsTest`
+
+### 16. 登录服务异步投递登录日志
+
+- 接口：`log.spi.LoginLogSink`（同步在 mugsun-cloud-common）
+- 单体版的实现：`log.LoginLogService`（同步在 mugsun-cloud-log）
+- 微服务版的实现：`api.log.RemoteLoginLogSink`（mugsun-cloud-log-api）
+- 一起用到的手写类：`api.log.LogDispatchExecutor`（mugsun-cloud-log-api）、`api.log.LogInnerExchange`（mugsun-cloud-log-api）、`log.LogIngestEndpoints`（mugsun-cloud-log）
+- 为什么另写：单体版里登录流程直接调同进程的 LoginLogService 写库；微服务版里登录服务与日志服务拆分，登录服务不再持有 SysLoginLog 实体与 Mapper。
+- 做法：转给对方服务
+- 怎么保证一样：auth 服务把登录成败条目携带租户异步投递给 log 服务内部端点，那边执行单体版同一份 LoginLogService；log 服务不可用时只告警不阻断用户登录。
+- 测试：`RemoteLogSinksTest`、`LogApiAutoConfigurationTest`、`LogIngestEndpointsTest`
+
+### 17. 业务服务异步投递通用业务日志
+
+- 接口：`log.spi.UsualLogSink`（同步在 mugsun-cloud-common）
+- 单体版的实现：`log.LocalUsualLogSink`（同步在 mugsun-cloud-log）
+- 微服务版的实现：`api.log.RemoteUsualLogSink`（mugsun-cloud-log-api）
+- 一起用到的手写类：`api.log.LogDispatchExecutor`（mugsun-cloud-log-api）、`api.log.LogInnerExchange`（mugsun-cloud-log-api）、`log.LogIngestEndpoints`（mugsun-cloud-log）
+- 为什么另写：单体版里 UsualLogService 直接写 sys_usual_log；微服务版里通用日志表由 log 服务独占。
+- 做法：转给对方服务
+- 怎么保证一样：各业务服务把通用日志条目异步投递给 log 服务内部端点，那边执行单体版同一份 LocalUsualLogSink；在途满载或 log 服务不可用时告警丢弃。
+- 测试：`RemoteLogSinksTest`、`LogApiAutoConfigurationTest`、`LogIngestEndpointsTest`
+
+### 18. 业务服务异步投递数据变更审计
+
+- 接口：`log.spi.DataAuditSink`（同步在 mugsun-cloud-common）
+- 单体版的实现：`log.LocalDataAuditSink`（同步在 mugsun-cloud-log）
+- 微服务版的实现：`api.log.RemoteDataAuditSink`（mugsun-cloud-log-api）
+- 一起用到的手写类：`api.log.LogDispatchExecutor`（mugsun-cloud-log-api）、`api.log.LogInnerExchange`（mugsun-cloud-log-api）、`log.LogIngestEndpoints`（mugsun-cloud-log）
+- 为什么另写：单体版里 AuditService 直接写 sys_data_audit；微服务版里数据变更审计表由 log 服务独占。
+- 做法：转给对方服务
+- 怎么保证一样：业务服务把字段前后变更条目异步投递给 log 服务内部端点，那边执行单体版同一份 LocalDataAuditSink；在途满载或 log 服务不可用时告警丢弃。
+- 测试：`RemoteLogSinksTest`、`LogApiAutoConfigurationTest`、`LogIngestEndpointsTest`
+
+### 19. 定时任务服务委托日志服务清理过期日志
+
+- 接口：`log.spi.LogCleanPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`monitor.LocalLogCleanPort`（同步在 mugsun-cloud-log）
+- 微服务版的实现：`api.log.RemoteLogCleanPort`（mugsun-cloud-log-api）
+- 一起用到的手写类：`api.log.LogInnerExchange`（mugsun-cloud-log-api）、`log.LogIngestEndpoints`（mugsun-cloud-log）
+- 为什么另写：单体版里 LogCleanJob 直接删日志表并回写操作日志哈希链截断锚点；微服务版里定时任务在 job 服务，日志表在 log 服务。
+- 做法：转给对方服务
+- 怎么保证一样：job 服务按平台全租户作用域同步调用 log 服务的清理内部端点，那边执行单体版同一份 LocalLogCleanPort 并返回各表清理条数。
+- 测试：`RemoteLogSinksTest`、`LogApiAutoConfigurationTest`、`LogIngestEndpointsTest`
+
 ## 二、业务上两边做法不同（1 处）
 
 同一个功能，用户在两个版本里看到的不一样。每一处都是暂时没法做成一样，原因写在下面。
@@ -200,7 +277,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 
 另外有两样也不同步：单体版的打包模块 `mugsun-boot-server`（只有 pom 和测试），和各模块的测试代码。业务测试在 mugsun-boot 里跑。
 
-## 四、只有微服务版才有的类（124 个）
+## 四、只有微服务版才有的类（125 个）
 
 单体版是一个进程，用不着这些。每个类后面的话是它类注释的第一句。
 
@@ -394,7 +471,7 @@ ai 服务的启动入口，和启动时的检查。
 
 ### mugsun-cloud-log（1 个）
 
-日志服务：六类日志的查询和处理。接口类是同步来的，手写的只有启动入口。
+日志服务：独占六类日志的写入、查询、清理与操作日志哈希链维护。业务类是同步来的，手写的是启动入口和接收七类日志内部调用的端点。
 
 - `log`
   - `LogApplication`：日志服务启动入口。
@@ -449,6 +526,13 @@ ai 服务的启动入口，和启动时的检查。
 - `api.flow`
   - `FlowApi`：审批流内部接口里两端约好的名字：请求和响应的字段。
   - `FlowApiAutoConfiguration`：依赖了这个模块的服务自动得到的 Bean：服务自己没有取待办的实现时，用转给审批流服务的那一个。
+
+### mugsun-cloud-log-api（1 个）
+
+日志服务给别的服务调用的那一层：通过有界虚拟线程异步投递六类日志到日志服务，并同步转发过期日志清理；日志服务内自动让位避免回环。
+
+- `api.log`
+  - `LogApiAutoConfiguration`：日志远程调用自动配置：依赖 `mugsun-cloud-log-api` 的业务服务自动把六类日志写入与清理转发到日志服务；日志服务自身已有本地落库实现，按 `ConditionalOnMissingBean` 自动让位，零本机 HTTP 回环。
 
 ### mugsun-cloud-desk-api（3 个）
 

@@ -17,6 +17,10 @@
 			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-cloud-common</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-cloud-log-api</artifactId>
+		</dependency>
 		<!-- mugsun-boot-track 只依赖 mugsun-boot-core。以下是 core 的依赖里它用得到、公共层又没带的那些 -->
 		<!-- 会话回放、接口报文和 sourcemap 存在文件存储里 -->
 		<dependency>
