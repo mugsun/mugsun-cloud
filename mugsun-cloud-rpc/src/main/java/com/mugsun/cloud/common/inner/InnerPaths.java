@@ -153,6 +153,63 @@ public final class InnerPaths {
 	/** ai 服务提供：清理指定租户的全部 AI 凭据与密钥，给 system 删除租户联动清理用 */
 	public static final String AI_TENANT_PURGE = "/inner/ai/tenant/purge";
 
+	/** system 服务提供：按编号查询单个用户只读资料（忽略租户过滤），给非 system 服务用 */
+	public static final String SYSTEM_ORG_USER_BY_ID = "/inner/system/org/user/by-id";
+
+	/** system 服务提供：按编号集合批量查询用户只读资料（按当前租户过滤），给通知阅读人等装配用 */
+	public static final String SYSTEM_ORG_USERS_BY_IDS = "/inner/system/org/users/by-ids";
+
+	/** system 服务提供：按编号集合批量查询用户展示名（昵称优先，否则用户名），给操作日志与问题单等回显用 */
+	public static final String SYSTEM_ORG_DISPLAY_NAMES = "/inner/system/org/users/display-names";
+
+	/** system 服务提供：按用户名或昵称关键字模糊查询用户编号列表，给操作日志按人筛选用 */
+	public static final String SYSTEM_ORG_USER_IDS_BY_KEYWORD = "/inner/system/org/users/ids-by-keyword";
+
+	/** system 服务提供：查询用户下拉选项列表，给审批流待办转办选人等组件用 */
+	public static final String SYSTEM_ORG_USER_OPTIONS = "/inner/system/org/users/options";
+
+	/** system 服务提供：按部门编号集合批量查询部门名称，给公告阅读记录部门回显用 */
+	public static final String SYSTEM_ORG_DEPT_NAMES = "/inner/system/org/depts/names";
+
+	/** system 服务提供：查询指定租户下启用状态的管理员用户编号列表，给埋点错误告警收件人解析用 */
+	public static final String SYSTEM_ORG_ACTIVE_ADMINS = "/inner/system/org/admins/active";
+
+	/** system 服务提供：按租户与用户名查询认证账号快照（忽略租户过滤），给 auth 账密登录与找回密码用 */
+	public static final String SYSTEM_AUTH_BY_TENANT_USERNAME = "/inner/system/auth-account/by-tenant-username";
+
+	/** system 服务提供：按用户编号查询认证账号快照（忽略租户过滤），给 auth 二次验证、个人中心与改密用 */
+	public static final String SYSTEM_AUTH_BY_ID = "/inner/system/auth-account/by-id";
+
+	/** system 服务提供：按手机号查询最新认证账号快照（忽略租户过滤），给 auth 短信登录用 */
+	public static final String SYSTEM_AUTH_BY_PHONE = "/inner/system/auth-account/by-phone";
+
+	/** system 服务提供：按编号集合批量查询认证账号快照（忽略租户过滤），给 auth 在线会话列表用 */
+	public static final String SYSTEM_AUTH_BY_IDS = "/inner/system/auth-account/by-ids";
+
+	/** system 服务提供：判断指定租户下用户名是否已存在（忽略租户过滤），给 auth 自助注册用 */
+	public static final String SYSTEM_AUTH_EXISTS_USERNAME = "/inner/system/auth-account/exists-username";
+
+	/** system 服务提供：自助注册建号并按角色码绑定默认角色（忽略租户过滤），给 auth 注册接口用 */
+	public static final String SYSTEM_AUTH_REGISTER = "/inner/system/auth-account/register";
+
+	/** system 服务提供：社交登录自动建号（忽略租户过滤），给 auth 社交登录服务用 */
+	public static final String SYSTEM_AUTH_CREATE_SOCIAL = "/inner/system/auth-account/create-social";
+
+	/** system 服务提供：更新用户昵称（忽略租户过滤），给 auth 个人中心修改资料用 */
+	public static final String SYSTEM_AUTH_UPDATE_NICKNAME = "/inner/system/auth-account/update-nickname";
+
+	/** system 服务提供：更新用户密码及强制改密标记（忽略租户过滤），给 auth 改密与忘记密码重置用 */
+	public static final String SYSTEM_AUTH_UPDATE_PASSWORD = "/inner/system/auth-account/update-password";
+
+	/** system 服务提供：查询用户头像地址（忽略租户过滤），给 auth 个人信息接口用 */
+	public static final String SYSTEM_AUTH_AVATAR = "/inner/system/auth-account/avatar";
+
+	/** system 服务提供：查询当前租户下开放接口用户非敏感摘要列表，给 auth 开放接口演示用 */
+	public static final String SYSTEM_AUTH_OPEN_USERS = "/inner/system/auth-account/open-users";
+
+	/** system 服务提供：统计当前租户下开放接口用户总数，给 auth 开放接口演示用 */
+	public static final String SYSTEM_AUTH_OPEN_USER_COUNT = "/inner/system/auth-account/open-user-count";
+
 	private InnerPaths() {
 	}
 }

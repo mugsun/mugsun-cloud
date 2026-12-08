@@ -21,6 +21,14 @@
 
 ### 新增
 
+- 新增 `mugsun-cloud-user-api` 并实现公共层零 Mapper 零实体，补齐 `@Translate` 批量回显
+  - 新增 `OrgDirectoryPort`（只读组织与用户目录）和 `AuthAccountPort`（认证账号读写）
+    的远程实现与 `system` 内部端点，`system` 服务内本地实现自动让位、零回环
+  - 移除 `mugsun-cloud-common` 最后 4 个 Mapper 与 5 个实体（累计 28 → 0），并新增
+    `CommonLayerPurityTest` 在 CI 阶段守卫公共层零 Mapper、零 `@Table` 实体、零跨库
+    `extras`
+  - 新增声明式 `@Translate` 批量回显注解与 `BatchTranslator` /
+    `TranslateResponseBodyAdvice`，整页一次聚合批量查询消除 N+1 远程调用
 - 完成小域 SPI 抽离并清除全部跨库 `extras` 临时拷贝
   - 站内信、菜单校验、客户端策略、反馈附件、用户头像、邮件发送改为 `scope-api`
     远程端口，附件表与服务收归 `mugsun-cloud-resource` 并新增 `resource-api`

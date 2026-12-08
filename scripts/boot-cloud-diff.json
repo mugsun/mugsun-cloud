@@ -276,6 +276,22 @@
       "why": "单体版里 TenantService 删租户时直接调 OAuthService 删客户端并撤销令牌；微服务版里 OAuth 表归 auth 服务。",
       "same": "system 不再复制 OAuth 实体与 Mapper，删租户时通过内部接口委托 auth 服务删除该租户 OAuth 客户端并在提交后撤销其令牌。",
       "tests": ["OAuthTenantPurgeTest"]
+    },
+    "com.mugsun.cloud.api.user.RemoteOrgDirectoryPort": {
+      "title": "跨服务只读查询用户基础资料、展示名、选人选项与部门名",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.user.UserInnerExchange", "com.mugsun.cloud.system.OrgDirectoryEndpoints"],
+      "why": "单体版里公告、日志、审批流、埋点告警、操作人回显等模块直接查 sys_user/sys_dept/sys_role；微服务版里用户与组织表归 system 独占，公共层零 Mapper 零实体。",
+      "same": "非 system 服务自动注入远程实现批量向 system 内部接口查询；system 服务内本地实现自动让位，零本机回环。",
+      "tests": ["UserApiTest", "OrgAndAuthEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.user.RemoteAuthAccountPort": {
+      "title": "登录服务经签名通道读写用户认证账号与开放接口摘要",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.user.UserInnerExchange", "com.mugsun.cloud.system.AuthAccountEndpoints"],
+      "why": "单体版里登录、注册、改密、找回密码、在线会话、社交登录、开放接口直连 sys_user；微服务版里 auth 不直连 system 用户表。",
+      "same": "auth 服务经 HMAC 双向签名的内部接口向 system 读写账号凭据、注册建号并绑定默认角色；system 服务内本地实现自动让位。",
+      "tests": ["UserApiTest", "OrgAndAuthEndpointsTest"]
     }
   },
   "differs": [
@@ -316,6 +332,7 @@
     "mugsun-cloud-service-api/mugsun-cloud-desk-api": "工作台服务给别的服务调用的那一层：把取首页要的公告、按标题找公告转给工作台服务的类，和两端约好的字段名。",
     "mugsun-cloud-service-api/mugsun-cloud-system-api": "system 服务给业务微服务调用的那一层：按编号查用户非敏感摘要、按字典编码查字典项，带降级重载。",
     "mugsun-cloud-service-api/mugsun-cloud-scope-api": "核心治理端口远程层：为非 system 微服务自动注入权限、数据权限、接口权限、租户、系统参数、密码策略与租户数据源七类远程实现；system 服务内自动让位。",
+    "mugsun-cloud-service-api/mugsun-cloud-user-api": "组织目录与认证账号远程层：为非 system 微服务自动注入 OrgDirectoryPort 与 AuthAccountPort 远程实现，使公共层实现零 Mapper 与零实体；system 服务内自动让位。",
     "examples/mugsun-cloud-biz-template": "独立业务微服务扩展模板：演示外部业务服务接入 Nacos、网关、权限、多租户与 system-api 内部调用。"
   }
 }

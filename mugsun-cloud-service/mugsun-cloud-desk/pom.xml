@@ -23,6 +23,10 @@
 		</dependency>
 		<dependency>
 			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-cloud-user-api</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-cloud-log-api</artifactId>
 		</dependency>
 		<!-- 两个内部接口（首页要的公告、按标题找公告）两端约好的字段名在这个模块里。它带的转发类在这个服务里不注册：这里有本地的实现 -->

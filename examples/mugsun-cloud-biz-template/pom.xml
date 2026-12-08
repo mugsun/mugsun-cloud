@@ -28,6 +28,10 @@
 		</dependency>
 		<dependency>
 			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-cloud-user-api</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-cloud-system-api</artifactId>
 		</dependency>
 		<dependency>

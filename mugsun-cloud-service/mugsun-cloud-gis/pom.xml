@@ -23,6 +23,10 @@
 		</dependency>
 		<dependency>
 			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-cloud-user-api</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-cloud-log-api</artifactId>
 		</dependency>
 		<!-- 以下与 mugsun-boot-gis 的依赖一致 -->

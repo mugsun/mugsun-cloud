@@ -8,12 +8,12 @@
 
 | | 是什么 | 现在有多少 |
 | --- | --- | --- |
-| 一 | 同一件事，两边各有一个实现 | 34 处 |
+| 一 | 同一件事，两边各有一个实现 | 36 处 |
 | 二 | 业务上两边做法不同 | 1 处 |
 | 三 | 单体版有、这边不带的类 | 1 个 |
-| 四 | 只有微服务版才有的类 | 127 个 |
+| 四 | 只有微服务版才有的类 | 133 个 |
 
-微服务版手写的类一共 185 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
+微服务版手写的类一共 196 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
 
 ## 这一页怎么保持是对的
 
@@ -41,7 +41,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 2. 第一节、第二节的每一处都有测试，名字列在各自下面。
 3. 同一组请求分别发给单体版和微服务版，逐个对比返回的结果：**还没有做**，排在各模块拆完以后。
 
-## 一、同一件事，两边各有一个实现（34 处）
+## 一、同一件事，两边各有一个实现（36 处）
 
 单体版里各模块在同一个进程里，互相直接调用。微服务版里它们在不同的服务里，所以同一个接口这边另写了一个实现。接口本身在同步来的代码里，两边用的是同一个。做法有两种：
 
@@ -422,6 +422,28 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 - 怎么保证一样：system 不再复制 OAuth 实体与 Mapper，删租户时通过内部接口委托 auth 服务删除该租户 OAuth 客户端并在提交后撤销其令牌。
 - 测试：`OAuthTenantPurgeTest`
 
+### 35. 跨服务只读查询用户基础资料、展示名、选人选项与部门名
+
+- 接口：`system.spi.OrgDirectoryPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.LocalOrgDirectoryPort`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.user.RemoteOrgDirectoryPort`（mugsun-cloud-user-api）
+- 一起用到的手写类：`api.user.UserInnerExchange`（mugsun-cloud-user-api）、`system.OrgDirectoryEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里公告、日志、审批流、埋点告警、操作人回显等模块直接查 sys_user/sys_dept/sys_role；微服务版里用户与组织表归 system 独占，公共层零 Mapper 零实体。
+- 做法：转给对方服务
+- 怎么保证一样：非 system 服务自动注入远程实现批量向 system 内部接口查询；system 服务内本地实现自动让位，零本机回环。
+- 测试：`UserApiTest`、`OrgAndAuthEndpointsTest`
+
+### 36. 登录服务经签名通道读写用户认证账号与开放接口摘要
+
+- 接口：`auth.spi.AuthAccountPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.LocalAuthAccountPort`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.user.RemoteAuthAccountPort`（mugsun-cloud-user-api）
+- 一起用到的手写类：`api.user.UserInnerExchange`（mugsun-cloud-user-api）、`system.AuthAccountEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里登录、注册、改密、找回密码、在线会话、社交登录、开放接口直连 sys_user；微服务版里 auth 不直连 system 用户表。
+- 做法：转给对方服务
+- 怎么保证一样：auth 服务经 HMAC 双向签名的内部接口向 system 读写账号凭据、注册建号并绑定默认角色；system 服务内本地实现自动让位。
+- 测试：`UserApiTest`、`OrgAndAuthEndpointsTest`
+
 ## 二、业务上两边做法不同（1 处）
 
 同一个功能，用户在两个版本里看到的不一样。每一处都是暂时没法做成一样，原因写在下面。
@@ -443,7 +465,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 
 另外有两样也不同步：单体版的打包模块 `mugsun-boot-server`（只有 pom 和测试），和各模块的测试代码。业务测试在 mugsun-boot 里跑。
 
-## 四、只有微服务版才有的类（127 个）
+## 四、只有微服务版才有的类（133 个）
 
 单体版是一个进程，用不着这些。每个类后面的话是它类注释的第一句。
 
@@ -495,7 +517,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `MugsunCloudRpcAutoConfiguration`：内部通信内核自动配置：当容器存在 `InnerClient` 时自动注册 `InnerExchangeFactory`。
   - `TypedInnerEndpoint`：强类型内部接口适配器：把 `InnerCall` 的 `JsonNode` 请求体自动反序列化为强类型请求对象（如 Java `record`），让被调服务端写一个 `InnerEndpoint` 只需数行代码，告别手工拆字段。
 
-### mugsun-cloud-common（18 个）
+### mugsun-cloud-common（23 个）
 
 各服务都带的公共层里手写的部分：查询超时拦截、机器号、几个实例之间同步内存里的状态、启动和停止的顺序、业务租户上下文桥接。
 
@@ -523,6 +545,12 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `TenantCacheSync`：让本实例缓存的租户和套餐跟上别的实例上的改动。
   - `TenantDataSourceRegistryAspect`：本进程里有人直接注册或注销租户数据源时（system 的控制器在保存、删除以后会这样做），让这次操作和定时比较互斥，并告诉 `TenantDataSourceSync` 连接池现在是按哪份配置建的。
   - `TenantDataSourceSync`：让本进程里的租户独立数据源和库里的配置保持一致。
+- `common.translate`
+  - `BatchTranslator`：声明式批量回显引擎：扫描任意单对象、集合、分页或 `R` 包装结果中标注了 `Translate` 的字段，聚合全部唯一用户/部门/字典键，按维度仅发一次批量查询后回填目标展示字段，彻底避免 N+1 远程调用。
+  - `Translate`：声明式批量回显注解：标注在 DTO/VO 的编号或字典键字段上，由 `BatchTranslator` 按整页聚合一次批量翻译，自动写入同对象的目标展示字段，消除逐行 N+1 远程调用与手写包装器样板。
+  - `TranslateDictPort`：字典标签查询扩展点：按字典编码返回「字典键 → 展示标签」映射，供 `BatchTranslator` 批量回显。
+  - `TranslateResponseBodyAdvice`：响应体自动批量回显切面：仅拦截返回 `R` 的控制器响应，委托 `BatchTranslator` 一次性批量填充带有 `Translate` 注解的展示字段；未标注注解的对象走 O(1) 缓存快路径零开销跳过。
+  - `TranslateType`：声明式字段回显的翻译维度。
 
 ### mugsun-cloud-gateway（41 个）
 
@@ -726,6 +754,13 @@ system 服务给业务微服务调用的那一层：按编号查用户非敏感�
 
 - `api.scope`
   - `ScopeApiAutoConfiguration`：核心治理端口远程自动配置：非 system 微服务自动注入七类远程实现； system 服务内已有本地查库实现，按 `ConditionalOnMissingBean` 自动让位，零本机 HTTP 回环。
+
+### mugsun-cloud-user-api（1 个）
+
+组织目录与认证账号远程层：为非 system 微服务自动注入 OrgDirectoryPort 与 AuthAccountPort 远程实现，使公共层实现零 Mapper 与零实体；system 服务内自动让位。
+
+- `api.user`
+  - `UserApiAutoConfiguration`：组织目录与认证账号远程自动配置：非 system 服务自动注入远程实现； system 服务已有本地实现，按 `ConditionalOnMissingBean` 自动让位，零回环。
 
 ### mugsun-cloud-biz-template（2 个）
 

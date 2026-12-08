@@ -22,6 +22,7 @@
       "datasource.TenantRoutedAspect",
       "datasource.spi.**",
       "system.spi.**",
+      "auth.spi.**",
       "auth.MugsunStpInterface",
       "auth.IpRegionService",
       "auth.IpRegionProperties",
@@ -57,10 +58,8 @@
       "gen.GenAiDraftEnhancer",
       "gen.GenNaming",
       "gen.dto.**",
-      "system.service.HandlerSelectService",
       "gen.RuntimeSql",
       "system.service.AvatarBinder",
-      "system.service.UserSelectOptions",
       "app.AppTodoReader",
       "app.dto.AppTodoItemVO",
       "system.service.NoticeViewer",
@@ -72,15 +71,13 @@
       "log.UsualLogService",
       "captcha.CaptchaType",
       "app.AppUserReader",
-      "ai.flow.AiApprovalConstants",
-      "system.mapper.SysDeptMapper",
-      "system.mapper.SysRoleMapper",
-      "system.mapper.SysUserRoleMapper"
+      "ai.flow.AiApprovalConstants"
     ],
     "commonControllers": [
       "controller.PingController"
     ],
     "systemClasses": [
+      "common.module.ModuleMenuFilter",
       "config.DataInitializer",
       "config.*SchemaRunner",
       "security.entity.SysPasswordLog",
@@ -173,6 +170,7 @@
           "system.controller.FlowExceptionAdvice",
           "system.service.FlowService",
           "system.service.FlowGraphService",
+          "system.service.HandlerSelectService",
           "system.service.MugsunFlowListener",
           "system.service.MugsunPermissionHandler",
           "app.AppTodoController",

@@ -23,6 +23,10 @@
 		</dependency>
 		<dependency>
 			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-cloud-user-api</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-cloud-log-api</artifactId>
 		</dependency>
 		<!-- 短信内部接口两端约好的字段名在这个模块里。它带的转发类在这个服务里不注册：这里有短信的本地实现 -->
