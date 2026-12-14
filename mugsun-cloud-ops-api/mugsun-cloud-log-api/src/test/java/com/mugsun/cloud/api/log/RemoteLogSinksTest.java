@@ -92,13 +92,18 @@ class RemoteLogSinksTest {
 	}
 
 	@Test
-	void dropsWhenInFlightCapacityIsExhausted() throws Exception {
+	void spillsToCallerThreadWhenInFlightFullInsteadOfDropping() throws Exception {
 		LogInnerExchange exchange = mock(LogInnerExchange.class);
 		CountDownLatch entered = new CountDownLatch(1);
 		CountDownLatch release = new CountDownLatch(1);
+		java.util.concurrent.atomic.AtomicBoolean first = new java.util.concurrent.atomic.AtomicBoolean(true);
+		java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
 		doAnswer(inv -> {
-			entered.countDown();
-			release.await(5, TimeUnit.SECONDS);
+			calls.incrementAndGet();
+			if (first.compareAndSet(true, false)) {
+				entered.countDown();
+				release.await(5, TimeUnit.SECONDS);
+			}
 			return null;
 		}).when(exchange).recordOper(any());
 
@@ -108,13 +113,59 @@ class RemoteLogSinksTest {
 			OperLogEntry entry = new OperLogEntry("t", "m", "POST", "/a", null, "u", "ip", 1, null, 1L);
 			sink.saveAsync(entry);
 			assertThat(entered.await(3, TimeUnit.SECONDS)).isTrue();
-			// 第 2 条在途已满，直接丢弃且不阻塞
+			// 第 2 条在途已满：不再丢弃，由当前线程同步投递（架构第 5 项定案：满载补写、业务不失败）
 			sink.saveAsync(entry);
-			assertThat(executor.droppedCount()).isEqualTo(1);
+			assertThat(calls.get()).isEqualTo(2);
+			assertThat(executor.spilledCount()).isEqualTo(1);
+			assertThat(executor.droppedCount()).isEqualTo(0);
+			assertThat(executor.failedCount()).isEqualTo(0);
 		} finally {
 			release.countDown();
 			executor.destroy();
 		}
+		// 恢复后第 1 条只投递一次，不重复
+		assertThat(calls.get()).isEqualTo(2);
+	}
+
+	@Test
+	void busyFailureIsRetriedOnceAndDelivered() {
+		LogInnerExchange exchange = mock(LogInnerExchange.class);
+		LogDispatchExecutor executor = new LogDispatchExecutor(4, Runnable::run);
+		java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+		doAnswer(inv -> {
+			if (calls.incrementAndGet() == 1) {
+				throw new InnerCallException(InnerCallException.Kind.BUSY, "log busy");
+			}
+			return null;
+		}).when(exchange).recordOper(any());
+
+		OperLogEntry entry = new OperLogEntry("t", "m", "POST", "/a", null, "u", "ip", 1, null, 1L);
+		new RemoteOperLogSink(exchange, executor).saveAsync(entry);
+
+		// 对方明确回正忙（这次肯定没执行）：补投一次且成功，不计失败、不丢
+		assertThat(calls.get()).isEqualTo(2);
+		assertThat(executor.failedCount()).isEqualTo(0);
+		assertThat(executor.droppedCount()).isEqualTo(0);
+	}
+
+	@Test
+	void ambiguousFailureIsNotRetried() {
+		LogInnerExchange exchange = mock(LogInnerExchange.class);
+		LogDispatchExecutor executor = new LogDispatchExecutor(4, Runnable::run);
+		java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+		doAnswer(inv -> {
+			calls.incrementAndGet();
+			throw new InnerCallException(InnerCallException.Kind.FAILED, "timeout");
+		}).when(exchange).recordOper(any());
+
+		OperLogEntry entry = new OperLogEntry("t", "m", "POST", "/a", null, "u", "ip", 1, null, 1L);
+		// 业务调用方不失败：异常被派发器吞下只计数
+		new RemoteOperLogSink(exchange, executor).saveAsync(entry);
+
+		// 结果不确定（可能已落库）：不重投防重复，计失败+丢弃各一条
+		assertThat(calls.get()).isEqualTo(1);
+		assertThat(executor.failedCount()).isEqualTo(1);
+		assertThat(executor.droppedCount()).isEqualTo(1);
 	}
 
 	@Test
