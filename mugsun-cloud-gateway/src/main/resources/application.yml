@@ -192,8 +192,9 @@ mugsun:
     # 后者留空就是谁都不能经网关访问
     restricted-paths: ${MUGSUN_GATEWAY_RESTRICTED_PATHS:}
     restricted-allow-ips: ${MUGSUN_GATEWAY_RESTRICTED_ALLOW_IPS:}
-    # 限流：按客户端地址数请求，超过限额的不转发，返回 429。下面三项都留空（默认）就不限流，写错了网关拒绝启动。
-    # 计数在每个网关实例自己的内存里：起了 N 个网关时，一个地址实际能过的请求最多是限额的 N 倍。
+    # 限流：按客户端地址数请求，超过限额的不转发，返回 429。限额三项都留空（默认）就不限流，写错了网关拒绝启动。
+    # 计数默认在每个网关实例自己的内存里：起了 N 个网关时，一个地址实际能过的请求最多是限额的 N 倍。
+    # 要多个网关共用一份计数，把 rate-limit-store 设成 REDIS 并配上 Redis 地址。连不上时这一次改用本机内存桶，不因此起不来。
     # 网关前面有反向代理时要先配好上面的 trusted-proxies，否则所有请求都算在代理的地址上。详见 docs/deployment.md「限流」
     # 默认限额，写成 次数/时长，时长是数字加 s、m、h，如 600/60s。没有单独定限额的路径都用它；留空表示这些路径不限流
     rate-limit: ${MUGSUN_GATEWAY_RATE_LIMIT:}
@@ -202,6 +203,14 @@ mugsun:
     rate-limit-paths: ${MUGSUN_GATEWAY_RATE_LIMIT_PATHS:}
     # 不限流的客户端地址段，逗号分隔的 CIDR，如办公网的出口、监控系统
     rate-limit-exempt-ips: ${MUGSUN_GATEWAY_RATE_LIMIT_EXEMPT_IPS:}
+    # MEMORY（默认）各实例自己数；REDIS 多实例共用一个异步令牌桶。留空等于 MEMORY
+    rate-limit-store: ${MUGSUN_GATEWAY_RATE_LIMIT_STORE:}
+    # REDIS 时必填，如 redis://:口令@172.30.89.14:6379/3。口令在这个变量里，不要打进日志
+    rate-limit-redis-uri: ${MUGSUN_GATEWAY_RATE_LIMIT_REDIS_URI:}
+    # Redis 键前缀。留空用 mugsun:gw:rl:
+    rate-limit-key-prefix: ${MUGSUN_GATEWAY_RATE_LIMIT_KEY_PREFIX:}
+    # 单次探测超时毫秒。超时或连不上就改用本机内存桶。留空是 200
+    rate-limit-redis-timeout-millis: ${MUGSUN_GATEWAY_RATE_LIMIT_REDIS_TIMEOUT_MILLIS:}
     # 访问日志：每个请求结束时记一行（日志名 ACCESS），写明客户端地址、路径（不带查询串）、状态码、耗时、
     # 转给了哪个服务的哪个实例、请求编号。各字段的含义见 docs/deployment.md「网关的访问日志」
     # all 每个请求都记；problems 只记有问题的（5xx、转发出错、慢请求，这些按警告级别记）；none 不记

@@ -28,6 +28,10 @@ data:
   MUGSUN_GATEWAY_SLOW_MILLIS: {{ .Values.gatewayConfig.slowMillis | quote }}
   MUGSUN_GATEWAY_RATE_LIMIT: {{ .Values.gatewayConfig.rateLimit | quote }}
   MUGSUN_GATEWAY_RATE_LIMIT_PATHS: {{ .Values.gatewayConfig.rateLimitPaths | quote }}
+  MUGSUN_GATEWAY_RATE_LIMIT_STORE: {{ .Values.gatewayConfig.rateLimitStore | quote }}
+  MUGSUN_GATEWAY_RATE_LIMIT_REDIS_URI: {{ .Values.gatewayConfig.rateLimitRedisUri | quote }}
+  MUGSUN_GATEWAY_RATE_LIMIT_KEY_PREFIX: {{ .Values.gatewayConfig.rateLimitKeyPrefix | quote }}
+  MUGSUN_GATEWAY_RATE_LIMIT_REDIS_TIMEOUT_MILLIS: {{ .Values.gatewayConfig.rateLimitRedisTimeoutMillis | quote }}
   MUGSUN_GATEWAY_DYNAMIC_ROUTES: {{ .Values.gatewayConfig.dynamicRoutes | quote }}
   MUGSUN_GATEWAY_LANES: {{ .Values.gatewayConfig.lanes | quote }}
   MUGSUN_GATEWAY_API_DOCS: {{ .Values.gatewayConfig.apiDocs | quote }}

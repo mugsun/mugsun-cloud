@@ -47,6 +47,10 @@ class GatewayEnvironmentSettingsTest extends GatewayTestBase {
 			Map.entry("MUGSUN_GATEWAY_RATE_LIMIT", "100/10m"),
 			Map.entry("MUGSUN_GATEWAY_RATE_LIMIT_PATHS", "/limited=2/10m"),
 			Map.entry("MUGSUN_GATEWAY_RATE_LIMIT_EXEMPT_IPS", "198.51.100.0/24"),
+			Map.entry("MUGSUN_GATEWAY_RATE_LIMIT_STORE", "MEMORY"),
+			Map.entry("MUGSUN_GATEWAY_RATE_LIMIT_REDIS_URI", "redis://127.0.0.1:1"),
+			Map.entry("MUGSUN_GATEWAY_RATE_LIMIT_KEY_PREFIX", "mugsun:gw:test:"),
+			Map.entry("MUGSUN_GATEWAY_RATE_LIMIT_REDIS_TIMEOUT_MILLIS", "250"),
 			Map.entry("MUGSUN_GATEWAY_ACCESS_LOG", "problems"),
 			Map.entry("MUGSUN_GATEWAY_SLOW_MILLIS", "1500"),
 			Map.entry("MUGSUN_GATEWAY_DYNAMIC_ROUTES", "true"),
@@ -81,6 +85,10 @@ class GatewayEnvironmentSettingsTest extends GatewayTestBase {
 		assertThat(properties.getRateLimit()).isEqualTo("100/10m");
 		assertThat(properties.getRateLimitPaths()).isEqualTo("/limited=2/10m");
 		assertThat(properties.getRateLimitExemptIps()).isEqualTo("198.51.100.0/24");
+		assertThat(properties.getRateLimitStore()).isEqualTo(GatewayGuardProperties.RateLimitStore.MEMORY);
+		assertThat(properties.getRateLimitRedisUri()).isEqualTo("redis://127.0.0.1:1");
+		assertThat(properties.getRateLimitKeyPrefix()).isEqualTo("mugsun:gw:test:");
+		assertThat(properties.getRateLimitRedisTimeoutMillis()).isEqualTo(250);
 		assertThat(properties.getAccessLog()).isEqualTo(GatewayGuardProperties.AccessLogMode.PROBLEMS);
 		assertThat(properties.getSlowMillis()).isEqualTo(1500);
 		assertThat(properties.isDynamicRoutes()).isTrue();

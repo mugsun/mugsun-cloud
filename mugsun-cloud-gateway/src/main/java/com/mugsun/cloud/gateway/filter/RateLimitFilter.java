@@ -5,14 +5,19 @@ import com.mugsun.cloud.gateway.error.GatewayRejectedException;
 import com.mugsun.cloud.gateway.props.GatewayGuardProperties;
 import com.mugsun.cloud.gateway.ratelimit.RateLimitRules;
 import com.mugsun.cloud.gateway.ratelimit.RateLimiter;
+import com.mugsun.cloud.gateway.ratelimit.ReactiveRateLimiter;
+import com.mugsun.cloud.gateway.ratelimit.RedisReactiveRateLimiter;
 import com.mugsun.cloud.gateway.ratelimit.RejectionReport;
 import com.mugsun.cloud.gateway.support.ClientView;
 import com.mugsun.cloud.gateway.support.ClientViewResolver;
 import com.mugsun.cloud.gateway.support.IpRanges;
 import com.mugsun.cloud.gateway.support.RequestPaths;
 import com.mugsun.cloud.gateway.support.TraceIds;
+import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -25,7 +30,9 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.LongSupplier;
 
 /**
@@ -35,15 +42,9 @@ import java.util.function.LongSupplier;
  *   <li>默认限额（{@code mugsun.gateway.rate-limit}）：没有单独定限额的路径都用它</li>
  *   <li>单独定的限额（{@code mugsun.gateway.rate-limit-paths}）：给个别路径前缀定得更严、更松或者不限流</li>
  *   <li>不限流的地址（{@code mugsun.gateway.rate-limit-exempt-ips}）</li>
+ *   <li>存储模式（{@code mugsun.gateway.rate-limit-store}）：默认 {@code MEMORY} 本地桶；{@code REDIS} 启用
+ *       Bucket4j + Lettuce 全异步分布式桶（Redis 异常自动降级本地桶，绝不阻塞网关事件循环）</li>
  * </ul>
- *
- * <p>三项默认都是空的，不配就不限流；写错了拒绝启动。一个请求只算在一条规则上，见 {@link RateLimitRules}；
- * 计数放在这个网关实例的内存里，为什么、代价是什么，见 {@link RateLimiter}。
- *
- * <p>客户端地址用 {@link ClientViewResolver} 算。网关前面有反向代理时要先配好可信代理，否则所有请求都算在代理的地址上，
- * 很快就全部被拒绝。
- *
- * <p>管的是转发。网关自己的健康检查、由网关自己应答的跨域预检、没有路由可转的请求不经过这里，不计数。
  */
 @Component
 public class RateLimitFilter implements GlobalFilter, Ordered {
@@ -63,15 +64,23 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
 	private static final long NANOS_PER_SECOND = 1_000_000_000L;
 
 	private final ClientViewResolver clientViewResolver;
-	private final RateLimitRules rules;
+	private final AtomicReference<RateLimitRules> rulesRef;
 	private final List<IpCidr> exempt;
-	private final RateLimiter limiter;
+	private final ReactiveRateLimiter limiter;
 	private final RejectionReport report;
 	private final boolean noTrustedProxies;
+	private final MeterRegistry meterRegistry;
 
 	@Autowired
+	public RateLimitFilter(GatewayGuardProperties properties, ClientViewResolver clientViewResolver,
+						   ObjectProvider<MeterRegistry> meterRegistryProvider) {
+		this(properties, clientViewResolver, System::nanoTime, Schedulers.parallel(),
+			meterRegistryProvider == null ? null : meterRegistryProvider.getIfAvailable());
+	}
+
+	/** 兼容两参构造（单测直接实例化） */
 	public RateLimitFilter(GatewayGuardProperties properties, ClientViewResolver clientViewResolver) {
-		this(properties, clientViewResolver, System::nanoTime, Schedulers.parallel());
+		this(properties, clientViewResolver, System::nanoTime, Schedulers.parallel(), null);
 	}
 
 	/**
@@ -79,22 +88,56 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
 	 * @param reportScheduler 到时间记限流汇总日志用的调度器
 	 */
 	RateLimitFilter(GatewayGuardProperties properties, ClientViewResolver clientViewResolver, LongSupplier nanoClock,
-			Scheduler reportScheduler) {
+					Scheduler reportScheduler) {
+		this(properties, clientViewResolver, nanoClock, reportScheduler, null);
+	}
+
+	RateLimitFilter(GatewayGuardProperties properties, ClientViewResolver clientViewResolver, LongSupplier nanoClock,
+					Scheduler reportScheduler, MeterRegistry meterRegistry) {
 		this.clientViewResolver = clientViewResolver;
-		this.rules = RateLimitRules.parse(properties.getRateLimit(), "mugsun.gateway.rate-limit",
+		RateLimitRules parsed = RateLimitRules.parse(properties.getRateLimit(), "mugsun.gateway.rate-limit",
 			properties.getRateLimitPaths(), "mugsun.gateway.rate-limit-paths");
+		this.rulesRef = new AtomicReference<>(parsed);
 		this.exempt = IpRanges.parse(properties.getRateLimitExemptIps(), "mugsun.gateway.rate-limit-exempt-ips");
-		this.limiter = rules.isEmpty() ? null : new RateLimiter(nanoClock);
+		this.limiter = buildLimiter(parsed, properties, nanoClock);
 		this.report = new RejectionReport(reportScheduler);
 		this.noTrustedProxies = !clientViewResolver.hasTrustedProxies();
-		if (!rules.isEmpty()) {
-			log.info("限流已启用，按客户端地址数请求，计数在这个网关实例的内存里：默认限额 {}，单独定了限额的路径前缀 {} 个，"
+		this.meterRegistry = meterRegistry;
+		if (!parsed.isEmpty()) {
+			String storeLabel = properties.getRateLimitStore() == GatewayGuardProperties.RateLimitStore.REDIS
+				? "多网关共享异步 Redis 令牌桶（异常降级本地内存）"
+				: "这个网关实例的内存里";
+			log.info("限流已启用，按客户端地址数请求，计数在{}：默认限额 {}，单独定了限额的路径前缀 {} 个，"
 					+ "不限流的地址 {} 段{}",
-				rules.defaultRule() == null ? "没有" : rules.defaultRule().quota(), rules.pathRuleCount(), exempt.size(),
+				storeLabel,
+				parsed.defaultRule() == null ? "没有" : parsed.defaultRule().quota(), parsed.pathRuleCount(), exempt.size(),
 				noTrustedProxies
 					? "。没有配可信代理（" + TRUSTED_PROXIES + "），客户端地址按直接连上网关的地址算；"
 						+ "网关前面有反向代理的话必须配，否则所有请求都算在代理的地址上"
 					: "");
+		}
+	}
+
+	private static ReactiveRateLimiter buildLimiter(RateLimitRules rules, GatewayGuardProperties properties,
+													LongSupplier nanoClock) {
+		if (rules.isEmpty()) {
+			return null;
+		}
+		RateLimiter local = new RateLimiter(nanoClock);
+		if (properties.getRateLimitStore() == GatewayGuardProperties.RateLimitStore.REDIS) {
+			return new RedisReactiveRateLimiter(
+				properties.getRateLimitRedisUri(),
+				properties.getRateLimitKeyPrefix(),
+				Duration.ofMillis(properties.getRateLimitRedisTimeoutMillis()),
+				local);
+		}
+		return local;
+	}
+
+	/** 运行期原子热更新限流规则（无需重启网关） */
+	public void reloadRules(RateLimitRules newRules) {
+		if (newRules != null) {
+			rulesRef.set(newRules);
 		}
 	}
 
@@ -107,21 +150,35 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
 		if (IpCidr.anyContains(exempt, clientIp)) {
 			return chain.filter(exchange);
 		}
-		RateLimitRules.Rule rule = rules.ruleFor(RequestPaths.of(exchange));
+		RateLimitRules.Rule rule = rulesRef.get().ruleFor(RequestPaths.of(exchange));
 		if (rule == null || rule.unlimited()) {
 			return chain.filter(exchange);
 		}
 		// IPv4 按单个地址数，IPv6 按 /64 数；算不出地址的请求（空串）共用一个桶
 		String client = ClientView.bucketKey(clientIp);
-		long waitNanos = limiter.tryAcquire(rule, client);
-		if (waitNanos == 0) {
-			return chain.filter(exchange);
+		return limiter.tryAcquireAsync(rule, client).flatMap(waitNanos -> {
+			if (waitNanos <= 0L) {
+				return chain.filter(exchange);
+			}
+			if (meterRegistry != null) {
+				meterRegistry.counter("mugsun.gateway.ratelimit.rejected", "rule", rule.name()).increment();
+			}
+			report.rejected(rule.toString(), client.isEmpty() ? "（算不出地址）" : client, () -> describe(exchange));
+			HttpHeaders headers = new HttpHeaders();
+			headers.set(HttpHeaders.RETRY_AFTER, Long.toString((waitNanos + NANOS_PER_SECOND - 1) / NANOS_PER_SECOND));
+			return Mono.error(new GatewayRejectedException(HttpStatus.TOO_MANY_REQUESTS, MESSAGE, headers));
+		});
+	}
+
+	@PreDestroy
+	public void shutdown() {
+		if (limiter instanceof AutoCloseable closeable) {
+			try {
+				closeable.close();
+			} catch (Exception ignored) {
+				// 停机阶段忽略底层连接关闭异常
+			}
 		}
-		// 每个被拒绝的请求在访问日志里已经有一行（status=429，带客户端地址）。这里另外记的警告是限了条数的，不会把日志刷满
-		report.rejected(rule.toString(), client.isEmpty() ? "（算不出地址）" : client, () -> describe(exchange));
-		HttpHeaders headers = new HttpHeaders();
-		headers.set(HttpHeaders.RETRY_AFTER, Long.toString((waitNanos + NANOS_PER_SECOND - 1) / NANOS_PER_SECOND));
-		return Mono.error(new GatewayRejectedException(HttpStatus.TOO_MANY_REQUESTS, MESSAGE, headers));
 	}
 
 	private String describe(ServerWebExchange exchange) {

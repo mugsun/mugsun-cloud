@@ -35,14 +35,26 @@
 			<groupId>com.github.ben-manes.caffeine</groupId>
 			<artifactId>caffeine</artifactId>
 		</dependency>
-		<!-- 限流的令牌桶。只用核心包，计数放在内存里；版本由父 POM 管，和单体版用的是同一个。它自己不再依赖别的库 -->
+		<!-- 限流的令牌桶：默认用本地内存桶；开启 mugsun.gateway.rate-limit-store=REDIS 时启用 Lettuce 异步分布式桶，零阻塞 -->
 		<dependency>
 			<groupId>com.bucket4j</groupId>
 			<artifactId>bucket4j_jdk17-core</artifactId>
 		</dependency>
 		<dependency>
+			<groupId>com.bucket4j</groupId>
+			<artifactId>bucket4j_jdk17-lettuce</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.lettuce</groupId>
+			<artifactId>lettuce-core</artifactId>
+		</dependency>
+		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
 		</dependency>
 		<!-- 过渡期：JSON 仍用 Jackson 2（com.fasterxml.jackson）。Spring Boot 4 默认只装配 Jackson 3，ResultWriter 要的
 		     ObjectMapper 由这个模块装配。各服务的经 mugsun-starter-web 带入，网关不带它，单独引入。

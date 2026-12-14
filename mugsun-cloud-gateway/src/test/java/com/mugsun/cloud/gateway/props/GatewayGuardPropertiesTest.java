@@ -42,6 +42,10 @@ class GatewayGuardPropertiesTest {
 		assertThat(properties.isLanes()).isFalse();
 		assertThat(properties.getLanesDataId()).isEqualTo("mugsun-gateway-lanes.yaml");
 		assertThat(properties.getLanesGroup()).isEmpty();
+		assertThat(properties.getRateLimitStore()).isEqualTo(GatewayGuardProperties.RateLimitStore.MEMORY);
+		assertThat(properties.getRateLimitRedisUri()).isEmpty();
+		assertThat(properties.getRateLimitKeyPrefix()).isEqualTo("mugsun:gw:rl:");
+		assertThat(properties.getRateLimitRedisTimeoutMillis()).isEqualTo(200);
 	}
 
 	@Test
@@ -77,13 +81,21 @@ class GatewayGuardPropertiesTest {
 			"mugsun.gateway.slow-millis", "",
 			"mugsun.gateway.dynamic-routes", "",
 			"mugsun.gateway.lanes", "",
-			"mugsun.gateway.lanes-group", ""));
+			"mugsun.gateway.lanes-group", "",
+			"mugsun.gateway.rate-limit-store", "",
+			"mugsun.gateway.rate-limit-redis-uri", "",
+			"mugsun.gateway.rate-limit-key-prefix", "",
+			"mugsun.gateway.rate-limit-redis-timeout-millis", ""));
 
 		assertThat(properties.getAccessLog()).isEqualTo(GatewayGuardProperties.AccessLogMode.ALL);
 		assertThat(properties.getSlowMillis()).isEqualTo(3000);
 		assertThat(properties.isDynamicRoutes()).isFalse();
 		assertThat(properties.isLanes()).isFalse();
 		assertThat(properties.getLanesGroup()).isEmpty();
+		assertThat(properties.getRateLimitStore()).isEqualTo(GatewayGuardProperties.RateLimitStore.MEMORY);
+		assertThat(properties.getRateLimitRedisUri()).isEmpty();
+		assertThat(properties.getRateLimitKeyPrefix()).isEqualTo("mugsun:gw:rl:");
+		assertThat(properties.getRateLimitRedisTimeoutMillis()).isEqualTo(200);
 	}
 
 	/** 留空当成没配，写错仍然不接受：网关启动时会停下来，错误信息里有这一项的名字 */
@@ -92,7 +104,8 @@ class GatewayGuardPropertiesTest {
 		"mugsun.gateway.access-log, sometimes",
 		"mugsun.gateway.slow-millis, 3s",
 		"mugsun.gateway.dynamic-routes, maybe",
-		"mugsun.gateway.lanes, maybe"})
+		"mugsun.gateway.lanes, maybe",
+		"mugsun.gateway.rate-limit-store, sometimes"})
 	void wrongValuesAreRefused(String name, String value) {
 		assertThatThrownBy(() -> bind(Map.of(name, value)))
 			.isInstanceOf(BindException.class)

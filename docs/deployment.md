@@ -494,13 +494,17 @@ export MUGSUN_GATEWAY_DENY_IPS=198.51.100.23
 
 ### 限流
 
-网关可以按客户端的地址限制请求的多少：一个地址发得太快，超出的请求网关直接拒绝，不转给服务。用来挡住不停试密码、刷短信、爬数据和写坏了的脚本，不让一个地址把服务拖慢。下面三项默认都是空的，不配就不限流。
+网关可以按客户端的地址限制请求的多少：一个地址发得太快，超出的请求网关直接拒绝，不转给服务。用来挡住不停试密码、刷短信、爬数据和写坏了的脚本，不让一个地址把服务拖慢。限额那三项默认都是空的，不配就不限流。计数默认在各网关实例自己的内存里。
 
 | 变量 | 作用 |
 | --- | --- |
 | `MUGSUN_GATEWAY_RATE_LIMIT` | 默认限额，写成 `次数/时长`，例如 `600/60s`。没有单独定限额的路径都用它；留空表示这些路径不限流 |
 | `MUGSUN_GATEWAY_RATE_LIMIT_PATHS` | 给个别路径单独定限额，多个用逗号分隔，每条写成 `路径前缀=次数/时长`；右边写 `unlimited` 表示这个前缀下不限流 |
 | `MUGSUN_GATEWAY_RATE_LIMIT_EXEMPT_IPS` | 不限流的地址，写法和上一小节的名单一样，比如办公网的出口、监控系统 |
+| `MUGSUN_GATEWAY_RATE_LIMIT_STORE` | `MEMORY`（默认，各网关实例自己数）或 `REDIS`（多实例共用一份计数） | 
+| `MUGSUN_GATEWAY_RATE_LIMIT_REDIS_URI` | `REDIS` 时必填，例如 `redis://:口令@172.30.89.14:6379/3`。口令在这个变量里，不要打进日志 |
+| `MUGSUN_GATEWAY_RATE_LIMIT_KEY_PREFIX` | Redis 键前缀，留空是 `mugsun:gw:rl:` |
+| `MUGSUN_GATEWAY_RATE_LIMIT_REDIS_TIMEOUT_MILLIS` | 单次探测超时毫秒，超时或连不上就改用本机内存桶。留空是 200 |
 
 比如每个地址一分钟最多 600 个请求，其中登录一分钟最多 20 次、发短信验证码一分钟最多 5 次，埋点上报不在网关上限，办公网（`203.0.113.0/24`）不限：
 
@@ -549,7 +553,8 @@ grep ' ACCESS ' 网关的日志文件 | sed -E 's/^([0-9T:-]{16}).* ip=([^ ]*).*
 
 要注意的地方：
 
-- 计数在每个网关实例自己的内存里，网关不连 Redis。起了 N 个网关时各数各的，一个地址实际能过的请求最多是限额的 N 倍；网关重启后从头数。所以它只适合「别太离谱」这种粗的限制，要按用户、按租户一个不差地卡数，得在服务里做。
+- 默认计数在每个网关实例自己的内存里，网关不连 Redis。起了 N 个网关时各数各的，一个地址实际能过的请求最多是限额的 N 倍；网关重启后从头数。所以它只适合「别太离谱」这种粗的限制，要按用户、按租户一个不差地卡数，得在服务里做。
+- 多个网关要共用一份计数时，把 `MUGSUN_GATEWAY_RATE_LIMIT_STORE` 设成 `REDIS`，并配 `MUGSUN_GATEWAY_RATE_LIMIT_REDIS_URI`。计数走异步 Redis 令牌桶，不占网关的事件循环。地址写错网关拒绝启动；Redis 当时连不上、探测超时或中途出错时，这一次改用本机内存桶，网关照常放行或拒绝，不因此起不来。连不上之后隔几秒再试一次。
 - 服务里原有的限制照常起作用：连续登录失败锁定账号、短信 60 秒发一次、埋点上报和 AI 开放接口各自的限流。网关的限流是挡在它们前面的一道闸，不能代替它们。
 - 只数网关打算转发的请求，不管后面转发成不成功、服务返回什么。网关自己的健康检查（`/_gateway/health`）和由网关自己应答的跨域预检不算。被上一小节的黑名单、白名单、不对外开放的路径拒绝的请求也不算，它们先被拒绝。
 - 最多同时记 10 万个桶（一个地址在一条限额上占一个），记满时约占 55 MB 内存。一个桶歇够它的时长就丢掉；超过 10 万个时最少用到的先丢，被丢掉的地址下次来从满桶算起。所以同时有比这还多的地址在发请求时，发得少的地址限不准，发得多的仍然限得住。
@@ -971,7 +976,7 @@ docker compose -f deploy/docker/docker-compose.yml run --rm init show    # 看 a
 | `MUGSUN_GIS_XYZ_ALLOW_BENCHMARK_NET` | gis 取底图瓦片时，放行解析到 `198.18.0.0/15` 的域名。什么时候开见下面「几种改法」 | `false` |
 | `MUGSUN_GATEWAY_ACCESS_LOG`、`MUGSUN_GATEWAY_SLOW_MILLIS` | 网关的访问日志记哪些请求、多慢算慢请求，写法见第 10 节「网关的访问日志」 | `all`、`3000` |
 | `MUGSUN_GATEWAY_DENY_IPS`、`MUGSUN_GATEWAY_ALLOW_IPS`、`MUGSUN_GATEWAY_RESTRICTED_PATHS`、`MUGSUN_GATEWAY_RESTRICTED_ALLOW_IPS` | 网关的黑名单、白名单、不对外开放的路径，写法见第 10 节「按客户端地址限制访问」。用之前先看下面的「网关看到的客户端地址」 | 空，即不限制 |
-| `MUGSUN_GATEWAY_RATE_LIMIT`、`MUGSUN_GATEWAY_RATE_LIMIT_PATHS`、`MUGSUN_GATEWAY_RATE_LIMIT_EXEMPT_IPS` | 网关的限流，写法见第 10 节「限流」。同样先看「网关看到的客户端地址」 | 空，即不限流 |
+| `MUGSUN_GATEWAY_RATE_LIMIT`、`MUGSUN_GATEWAY_RATE_LIMIT_PATHS`、`MUGSUN_GATEWAY_RATE_LIMIT_EXEMPT_IPS`、`MUGSUN_GATEWAY_RATE_LIMIT_STORE`、`MUGSUN_GATEWAY_RATE_LIMIT_REDIS_URI`、`MUGSUN_GATEWAY_RATE_LIMIT_KEY_PREFIX`、`MUGSUN_GATEWAY_RATE_LIMIT_REDIS_TIMEOUT_MILLIS` | 网关的限流，写法见第 10 节「限流」。同样先看「网关看到的客户端地址」。`STORE` 留空是各实例自己的内存桶 | 空，即不限流、计数在本机内存 |
 | `MUGSUN_PG_IMAGE` | PostgreSQL 的镜像 | `ghcr.io/mugsun/postgis-pgvector:16-3.4` |
 | `MUGSUN_NACOS_IMAGE` | Nacos 的镜像 | `nacos/nacos-server:v3.0.3`，固定摘要 |
 | `MUGSUN_PC_SRC` | 管理后台的源码，可以写本机的目录 | GitHub 上 mugsun-pc 的一个固定提交 |

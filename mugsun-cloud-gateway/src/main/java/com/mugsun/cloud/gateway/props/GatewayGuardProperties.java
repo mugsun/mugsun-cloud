@@ -28,7 +28,16 @@ public class GatewayGuardProperties {
 		NONE
 	}
 
+	/** 限流计数存放方式 */
+	public enum RateLimitStore {
+		/** 单机内存令牌桶（默认，无需连 Redis） */
+		MEMORY,
+		/** 分布式 Redis 异步令牌桶（Bucket4j + Lettuce 非阻塞，Redis 异常自动降级本地内存桶） */
+		REDIS
+	}
+
 	private static final long DEFAULT_SLOW_MILLIS = 3000;
+	private static final long DEFAULT_REDIS_TIMEOUT_MILLIS = 200;
 
 	/**
 	 * 网关前面的可信代理（Nginx、负载均衡）的地址段，逗号分隔的 CIDR，例如 {@code 10.0.0.0/8,192.168.1.10/32}。
@@ -79,6 +88,26 @@ public class GatewayGuardProperties {
 	 * 不限流的客户端地址段，逗号分隔的 CIDR。
 	 */
 	private String rateLimitExemptIps = "";
+
+	/**
+	 * 限流计数存放方式：MEMORY（默认本地内存桶）或 REDIS（多网关共享异步 Redis 令牌桶）。
+	 */
+	private RateLimitStore rateLimitStore = RateLimitStore.MEMORY;
+
+	/**
+	 * 分布式限流用的 Redis 连接串（如 {@code redis://:pass@172.30.89.14:6379/3}），仅 {@code rate-limit-store=REDIS} 时必填。
+	 */
+	private String rateLimitRedisUri = "";
+
+	/**
+	 * 分布式限流 Redis 键前缀。
+	 */
+	private String rateLimitKeyPrefix = "mugsun:gw:rl:";
+
+	/**
+	 * 分布式限流单次异步探测超时毫秒数，超时自动降级本地内存桶，绝不阻塞网关事件循环。
+	 */
+	private long rateLimitRedisTimeoutMillis = DEFAULT_REDIS_TIMEOUT_MILLIS;
 
 	/**
 	 * 访问日志记哪些请求。每个请求结束时记一行，日志名是 ACCESS。
@@ -262,5 +291,40 @@ public class GatewayGuardProperties {
 
 	public void setApiDocs(Boolean apiDocs) {
 		this.apiDocs = apiDocs != null && apiDocs;
+	}
+
+	public RateLimitStore getRateLimitStore() {
+		return rateLimitStore;
+	}
+
+	public void setRateLimitStore(RateLimitStore rateLimitStore) {
+		this.rateLimitStore = rateLimitStore == null ? RateLimitStore.MEMORY : rateLimitStore;
+	}
+
+	public String getRateLimitRedisUri() {
+		return rateLimitRedisUri;
+	}
+
+	public void setRateLimitRedisUri(String rateLimitRedisUri) {
+		this.rateLimitRedisUri = rateLimitRedisUri == null ? "" : rateLimitRedisUri;
+	}
+
+	public String getRateLimitKeyPrefix() {
+		return rateLimitKeyPrefix;
+	}
+
+	public void setRateLimitKeyPrefix(String rateLimitKeyPrefix) {
+		this.rateLimitKeyPrefix = (rateLimitKeyPrefix == null || rateLimitKeyPrefix.isBlank())
+			? "mugsun:gw:rl:" : rateLimitKeyPrefix;
+	}
+
+	public long getRateLimitRedisTimeoutMillis() {
+		return rateLimitRedisTimeoutMillis;
+	}
+
+	public void setRateLimitRedisTimeoutMillis(Long rateLimitRedisTimeoutMillis) {
+		if (rateLimitRedisTimeoutMillis != null && rateLimitRedisTimeoutMillis > 0) {
+			this.rateLimitRedisTimeoutMillis = rateLimitRedisTimeoutMillis;
+		}
 	}
 }

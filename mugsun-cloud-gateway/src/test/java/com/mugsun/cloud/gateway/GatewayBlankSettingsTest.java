@@ -73,6 +73,10 @@ class GatewayBlankSettingsTest extends GatewayTestBase {
 		assertThat(context.getBeanNamesForType(LaneConfiguration.RulesFromNacos.class)).isEmpty();
 		assertThat(properties.isApiDocs()).isFalse();
 		assertThat(context.getBeanNamesForType(ApiDocsConfiguration.class)).isEmpty();
+		assertThat(properties.getRateLimitStore()).isEqualTo(GatewayGuardProperties.RateLimitStore.MEMORY);
+		assertThat(properties.getRateLimitRedisUri()).isEmpty();
+		assertThat(properties.getRateLimitKeyPrefix()).isEqualTo("mugsun:gw:rl:");
+		assertThat(properties.getRateLimitRedisTimeoutMillis()).isEqualTo(200);
 	}
 
 	@Test
