@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/mugsun/mugsun-boot",
-  "commit": "5b3c467bafbf7f5870634e54b9985672fc27c8cf",
+  "commit": "d89ee62a1b4044e422cc4df62eaa515b6a5ad490",
   "digest": "763de28aaa281457a0e80e390d8ca02c46dd410d527c5d09387bb06eaee4f284",
   "files": {
     "deploy/docker/boot": 6,
