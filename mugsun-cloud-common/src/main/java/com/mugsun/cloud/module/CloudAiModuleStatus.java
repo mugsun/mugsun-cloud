@@ -56,6 +56,11 @@ public class CloudAiModuleStatus implements AiModuleStatus {
 		}
 	}
 
+	/** 配置层面是否开启（`mugsun.ai.enabled`，环境变量 `MUGSUN_AI_ENABLED`）：关了就是这个部署不带 AI，与「装了但此刻不在」分开 */
+	public boolean switchedOn() {
+		return switchedOn;
+	}
+
 	@Override
 	public boolean present() {
 		return switchedOn && presence.present(serviceId);
