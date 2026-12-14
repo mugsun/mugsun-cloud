@@ -3,11 +3,12 @@
 #   /secrets/service/service.env    四个业务服务（uid 10001）：数据库和 Redis 口令、国密密钥、文件签名密钥、
 #                                   管理员初始口令、服务之间调用的共享密钥、接入 Nacos 的账号
 #   /secrets/gateway/gateway.env    网关（uid 10001）：只有接入 Nacos 的账号
+#   /secrets/admin/admin.env        监控中心（uid 10001）：接入 Nacos 的账号 + 监控令牌
 #   /secrets/postgres/db.env        PostgreSQL（uid 999）：只有数据库口令
 #   /secrets/redis/redis.conf       Redis（uid 999）：只有 requirepass
 #   /secrets/nacos/nacos.env        Nacos（root）：签发令牌用的密钥和服务端身份标识
 #   /secrets/nacos-admin/admin.env  只有初始化容器读（root）：Nacos 管理员口令，和上面那个接入账号的口令
-# 六个卷互相隔离，每个容器只挂自己要用的那一个（只读），一个容器被攻破也拿不到别的容器的密钥。
+# 七个卷互相隔离，每个容器只挂自己要用的那一个（只读），一个容器被攻破也拿不到别的容器的密钥。
 # 文件齐全时原样复用：重启、重建容器，口令和密钥都不变。
 # 清空重来只能用 docker compose down -v，连数据卷一起删：只删密钥卷、留着数据卷，新口令和库里的旧口令对不上。
 # 口令不打印到日志（日志可能被转发到集中日志）。查看：
@@ -21,7 +22,8 @@ PG=/secrets/postgres/db.env
 REDIS=/secrets/redis/redis.conf
 NACOS=/secrets/nacos/nacos.env
 NACOS_ADMIN=/secrets/nacos-admin/admin.env
-ALL="${SERVICE} ${GATEWAY} ${PG} ${REDIS} ${NACOS} ${NACOS_ADMIN}"
+ADMIN=/secrets/admin/admin.env
+ALL="${SERVICE} ${GATEWAY} ${PG} ${REDIS} ${NACOS} ${NACOS_ADMIN} ${ADMIN}"
 APP_UID=10001
 PG_UID=999
 REDIS_UID=999
@@ -65,6 +67,36 @@ show_nacos_admin() {
 	echo "Nacos 控制台口令：$(sed -n 's/^NACOS_ADMIN_PASSWORD=//p' "${NACOS_ADMIN}")"
 }
 
+# 旧版布局迁移：监控令牌曾写在网关的密钥文件里（监控中心与网关共用 gateway.env）。
+# 现在监控中心有自己的一份 admin.env：老卷平移过来，不换令牌、其它文件内容不动；
+# 网关那份只留 Nacos 账号，网关进程本来就不读监控令牌。
+if [ ! -s "${ADMIN}" ] && [ -s "${GATEWAY}" ]; then
+	existing_token="$(sed -n 's/^export MUGSUN_MONITOR_TOKEN=//p' "${GATEWAY}")"
+	if [ -z "${existing_token}" ]; then
+		existing_token="$(sed -n 's/^export MUGSUN_MONITOR_TOKEN=//p' "${SERVICE}")"
+	fi
+	if [ -z "${existing_token}" ]; then
+		existing_token="$(openssl rand -hex 32)"
+		printf 'export MUGSUN_MONITOR_TOKEN=%s\n' "${existing_token}" >> "${SERVICE}"
+	fi
+	mkdir -p "$(dirname "${ADMIN}")"
+	{
+		sed -n '/^export MUGSUN_NACOS_/p' "${GATEWAY}"
+		printf 'export MUGSUN_MONITOR_TOKEN=%s\n' "${existing_token}"
+	} > "${ADMIN}.tmp"
+	chmod 600 "${ADMIN}.tmp"
+	chown "${APP_UID}:${APP_UID}" "${ADMIN}.tmp" "$(dirname "${ADMIN}")"
+	chmod 700 "$(dirname "${ADMIN}")"
+	mv "${ADMIN}.tmp" "${ADMIN}"
+	if grep -q '^export MUGSUN_MONITOR_TOKEN=' "${GATEWAY}"; then
+		grep -v '^export MUGSUN_MONITOR_TOKEN=' "${GATEWAY}" > "${GATEWAY}.tmp"
+		chmod 600 "${GATEWAY}.tmp"
+		chown "${APP_UID}:${APP_UID}" "${GATEWAY}.tmp" "$(dirname "${GATEWAY}")"
+		mv "${GATEWAY}.tmp" "${GATEWAY}"
+	fi
+	echo ">> 已把监控令牌从网关密钥文件平移到监控中心自己的密钥文件"
+fi
+
 have=0
 for f in ${ALL}; do
 	if [ -s "${f}" ]; then
@@ -72,7 +104,7 @@ for f in ${ALL}; do
 	fi
 done
 
-if [ "${have}" -eq 6 ]; then
+if [ "${have}" -eq 7 ]; then
 	if [ "${1:-}" = show ]; then
 		case "${2:-}" in
 			"") show_admin_password ;;
@@ -126,9 +158,10 @@ need_len "Redis 口令" "${redis_pw}" 32
 # 服务之间调用的共享密钥：四个业务服务用同一个，网关不用
 inner_secret="$(openssl rand -hex 32)"
 need_len "服务间调用的密钥" "${inner_secret}" 64
-# 监控中心直连各服务 /actuator 的令牌：业务服务校验、监控中心（与网关共用 gateway.env）发送，各写一份。
-# 网关进程不读这个变量；它只认网关转发过来的登录请求，令牌对它没有用。已有密钥卷沿用时不生成这一行，
-# 升级后监控页面的敏感接口会是空的（health 仍可探活），要恢复须按部署文档把同一串令牌补写进两个文件
+# 监控中心直连各服务 /actuator 的令牌：业务服务校验、监控中心发送，写进 service.env 与 admin.env 各一份。
+# 网关不读这个变量，gateway.env 里不放它（冒烟断言网关密钥文件只有 Nacos 账号）。
+# 已有密钥卷沿用时不生成这几行；从旧布局升级时上方迁移块会把令牌平移到 admin.env，
+# 网关文件里残留的令牌行会被摘掉。
 monitor_token="$(openssl rand -hex 32)"
 need_len "监控令牌" "${monitor_token}" 64
 # Nacos 签发令牌用的密钥要求是 Base64，原文不少于 32 字节
@@ -159,8 +192,12 @@ printf 'export MUGSUN_DB_PASSWORD=%s\n' "${db_pw}" > "${PG}.tmp"
 {
 	echo "export MUGSUN_NACOS_USERNAME=${NACOS_SERVICE_USER}"
 	echo "export MUGSUN_NACOS_PASSWORD=${nacos_service_pw}"
-	echo "export MUGSUN_MONITOR_TOKEN=${monitor_token}"
 } > "${GATEWAY}.tmp"
+{
+	echo "export MUGSUN_NACOS_USERNAME=${NACOS_SERVICE_USER}"
+	echo "export MUGSUN_NACOS_PASSWORD=${nacos_service_pw}"
+	echo "export MUGSUN_MONITOR_TOKEN=${monitor_token}"
+} > "${ADMIN}.tmp"
 {
 	echo "export NACOS_AUTH_TOKEN=${nacos_token}"
 	echo "export NACOS_AUTH_IDENTITY_KEY=${nacos_id_key}"
@@ -184,6 +221,7 @@ own "${PG}" "${PG_UID}"
 own "${REDIS}" "${REDIS_UID}"
 own "${NACOS}" "${ROOT_UID}"
 own "${NACOS_ADMIN}" "${ROOT_UID}"
+own "${ADMIN}" "${APP_UID}"
 for f in ${ALL}; do
 	mv "${f}.tmp" "${f}"
 done

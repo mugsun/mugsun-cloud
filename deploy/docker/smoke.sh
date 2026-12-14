@@ -271,6 +271,7 @@ for svc in ${APP_SERVICES}; do
 	secret_of "${svc}" service.env 10001
 done
 secret_of gateway gateway.env 10001
+secret_of admin admin.env 10001
 secret_of postgres db.env 999
 secret_of redis redis.conf 999
 secret_of nacos nacos.env 0

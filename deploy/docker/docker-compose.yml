@@ -86,6 +86,7 @@ services:
       - secrets-redis:/secrets/redis
       - secrets-nacos:/secrets/nacos
       - secrets-nacos-admin:/secrets/nacos-admin
+      - secrets-admin:/secrets/admin
 
   postgres:
     # PostGIS + pgvector 的多架构镜像，和单体版用的是同一个，由 mugsun-boot 的 docker/postgres/Dockerfile 构建。
@@ -455,8 +456,8 @@ services:
     environment:
       TZ: ${MUGSUN_TZ:-Asia/Shanghai}
       JAVA_OPTS: ${MUGSUN_JAVA_OPTS:--Xmx512m}
-      # 它只用得到接入 Nacos 的账号，和网关读同一份密钥文件
-      MUGSUN_ENV_FILE: /secrets/gateway.env
+      # 只读自己那份密钥文件：接入 Nacos 的账号 + 监控中心直连各实例的令牌（不与网关共用）
+      MUGSUN_ENV_FILE: /secrets/admin.env
       MUGSUN_NACOS_ADDR: ${MUGSUN_NET_PREFIX:-172.30.89}.11:8848
       MUGSUN_CONFIG_CENTER: ${MUGSUN_CONFIG_CENTER:-}
       MUGSUN_MONITOR_USERNAME: ${MUGSUN_MONITOR_USERNAME:-mugsun}
@@ -468,7 +469,7 @@ services:
     ports:
       - "${MUGSUN_MONITOR_BIND:-127.0.0.1}:${MUGSUN_MONITOR_PORT:-8200}:8200"
     volumes:
-      - secrets-gateway:/secrets:ro
+      - secrets-admin:/secrets:ro
     depends_on:
       nacos-init:
         condition: service_completed_successfully
@@ -574,6 +575,7 @@ volumes:
   secrets-redis:
   secrets-nacos:
   secrets-nacos-admin:
+  secrets-admin:
   pg-data:
   redis-data:
   nacos-data:
