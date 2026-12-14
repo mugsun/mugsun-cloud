@@ -62,11 +62,25 @@ class AdminApplicationTest {
 		login("watcher", "wrong", "/login?error");
 	}
 
-	/** 提交登录表单，确认被带到 expectedLocation，返回会话的 Cookie（没有就是 null） */
+	/**
+	 * 提交登录表单，确认被带到 expectedLocation，返回会话的 Cookie（没有就是 null）。
+	 * CSRF 已开启：先 GET 登录页拿 XSRF-TOKEN cookie 与页面里的令牌，再带令牌 POST（同真实浏览器流程）。
+	 */
 	private ResponseCookie login(String username, String password, String expectedLocation) {
+		var page = client.get().uri("/login").accept(MediaType.TEXT_HTML).exchange()
+			.expectStatus().isOk()
+			.expectBody(String.class)
+			.returnResult();
+		String html = page.getResponseBody();
+		ResponseCookie xsrf = page.getResponseCookies().getFirst("XSRF-TOKEN");
+		assertThat(xsrf).as("登录页应下发 XSRF-TOKEN").isNotNull();
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"token\":\"([^\"]+)\"").matcher(html == null ? "" : html);
+		assertThat(m.find()).as("登录页应渲染 CSRF 令牌").isTrue();
+		String token = m.group(1);
 		var result = client.post().uri("/login")
 			.contentType(MediaType.APPLICATION_FORM_URLENCODED)
-			.body(BodyInserters.fromFormData("username", username).with("password", password))
+			.cookie(xsrf.getName(), xsrf.getValue())
+			.body(BodyInserters.fromFormData("username", username).with("password", password).with("_csrf", token))
 			.exchange()
 			.expectStatus().isFound().expectHeader().valueEquals(HttpHeaders.LOCATION, expectedLocation)
 			.expectBody().isEmpty();

@@ -74,7 +74,7 @@ class RemoteLogSinksTest {
 	}
 
 	@Test
-	void fallsBackToAllTenantWhenAnonymousAndSwallowsRemoteErrors() {
+	void fallsBackToDefaultTenantWhenAnonymousAndSwallowsRemoteErrors() {
 		LogInnerExchange exchange = mock(LogInnerExchange.class);
 		LogDispatchExecutor executor = new LogDispatchExecutor(4, Runnable::run);
 		AtomicReference<String> captured = new AtomicReference<>();
@@ -86,7 +86,8 @@ class RemoteLogSinksTest {
 		ErrorLogEntry err = new ErrorLogEntry("t", "/e", "GET", "E", "m", "C", "C.java", "m", 1, "s", 500, null);
 		new RemoteErrorLogSink(exchange, executor).saveAsync(err);
 
-		assertThat(captured.get()).isEqualTo(InnerTenantScope.ALL);
+		// 核-17：无上下文兜底默认租户，不再是 ALL(-1)
+		assertThat(captured.get()).isEqualTo("000000");
 		assertThat(executor.failedCount()).isEqualTo(1);
 	}
 

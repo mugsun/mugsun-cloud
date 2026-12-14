@@ -31,7 +31,15 @@ class AppTodoEndpointTest {
 
 	private final AppTodoService todos = mock(AppTodoService.class);
 
-	private final AppTodoEndpoint endpoint = new AppTodoEndpoint(todos);
+	private final AppTodoEndpoint endpoint = new AppTodoEndpoint(todos, innerProps());
+
+	private static com.mugsun.cloud.common.inner.InnerProperties innerProps() {
+		com.mugsun.cloud.common.inner.InnerProperties p =
+			new com.mugsun.cloud.common.inner.InnerProperties();
+		// 核-14：调用方须有专属密钥（或路径白名单）才可按 userId 查待办
+		p.setCallerSecrets(java.util.Map.of("mugsun-system", "test-caller-secret-at-least-32-chars!!"));
+		return p;
+	}
 
 	/** 请求的 JSON 用单引号写，省得满屏转义；返回的也换成单引号来比 */
 	private String handle(String json) throws Exception {

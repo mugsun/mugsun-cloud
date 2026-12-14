@@ -321,7 +321,8 @@ public class InnerClient {
 		// 每次发送都用新的时间和随机串：换实例重试时不能沿用上一次的，否则会被当成重放
 		String timestamp = Long.toString(clock.getAsLong());
 		String nonce = newNonce();
-		byte[] key = properties.key();
+		// 核-16：本服务配了专属密钥就用专属的签（对方按调用方名校验，只认这把）；响应验签用同一把
+		byte[] key = properties.keyForCaller(self);
 		Map<String, String> headers = new LinkedHashMap<>();
 		headers.put("Content-Type", "application/json");
 		headers.put(InnerProtocol.HEADER_CALLER, self);

@@ -42,6 +42,11 @@ public class ApiDocsConfiguration {
 
 	@Bean
 	RouterFunction<ServerResponse> apiDocsRoutes(ApiDocsHandler handler) {
+		// 审计核-18：聚合文档默认关；一旦显式打开，未登录即可拉各服务 OpenAPI——启动时高声告警，
+		// 提醒把 /v3/api-docs 放进 restricted-paths（仅受限 IP 可访）或只在内网开启这一开关
+		org.slf4j.LoggerFactory.getLogger(ApiDocsConfiguration.class).warn(
+			"网关聚合接口文档已启用（mugsun.gateway.api-docs=true）：/v3/api-docs/{{service}} 可被未登录请求拉取各服务 OpenAPI。"
+			+ "生产环境请将 /v3/api-docs 加入 mugsun.gateway.restricted-paths，或关闭此开关");
 		return RouterFunctions
 			.route(GET("/v3/api-docs/swagger-config"), handler::swaggerConfig)
 			.andRoute(GET("/v3/api-docs/{service}"), handler::serviceDoc)

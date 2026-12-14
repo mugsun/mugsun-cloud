@@ -353,6 +353,12 @@ public class InnerRequestFilter extends OncePerRequestFilter implements SmartIni
 	/** 依次用当前密钥与轮换期旧密钥验签，返回命中的那把密钥，都没命中返回 null */
 	private byte[] verifyRequestKey(String path, String timestamp, String nonce, String caller, String tenant,
 									byte[] body, String signature) {
+		// 核-16：调用方配了专属密钥时只认专属密钥——共用密钥不再能冒充它（防降级冒充）
+		if (properties.hasCallerSecret(caller)) {
+			byte[] own = properties.keyForCaller(caller);
+			String expected = InnerProtocol.signRequest(own, "POST", path, timestamp, nonce, caller, self, tenant, body);
+			return InnerProtocol.sameSignature(expected, signature) ? own : null;
+		}
 		byte[] primary = properties.key();
 		String expected = InnerProtocol.signRequest(primary, "POST", path, timestamp, nonce, caller, self, tenant, body);
 		if (InnerProtocol.sameSignature(expected, signature)) {

@@ -93,7 +93,10 @@ public class LogDispatchExecutor implements DisposableBean {
 		if (explicitTenant != null && !explicitTenant.isBlank()) {
 			return explicitTenant.strip();
 		}
-		return InnerTenantScope.ALL;
+		// 审计核-17：无上下文不再兜底 ALL(-1)——「全部租户」是读取语义不是写入归属，
+		// 无租户来源的系统日志落到默认租户（TenantConstants.DEFAULT_TENANT_ID），
+		// 不会被当作 -1 写进不可见区、更不会串进别的租户的可见范围
+		return "000000";
 	}
 
 	/** 累计因队列满载丢弃的日志条数 */

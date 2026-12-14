@@ -38,8 +38,17 @@ public class InnerProperties implements InitializingBean {
 	private String previousSecret = "";
 
 	/**
-	 * 可选的调用方白名单（路径 → 允许调用的服务名列表）。留空表示不额外限制；
-	 * 为某个敏感路径配置了列表后，只有列表里的服务（经 HMAC 验签通过后）才允许调用，其余返回 403。
+	 * 可选的逐调用方密钥（服务名 → 该服务专属密钥）。审计核-16 收口：全员共用一把密钥时，
+	 * 任一服务都能冒充白名单里的调用方；给调用方配了专属密钥后，它只能用自己的密钥签名、
+	 * 对方也只认它自己的密钥，共用密钥对它失效。轮换直接改本表的值后重启（或滚动更新）即可，
+	 * 不需要 previous-secret 窗口的场景可直接替换。
+	 */
+	private Map<String, String> callerSecrets = new LinkedHashMap<>();
+
+	/**
+	 * 调用方白名单（路径 → 允许调用的服务名列表）。审计核-16 改为严格语义：
+	 * 一旦配了任何条目，未列出的路径一律拒绝（不再是「没配的路径放行」）；
+	 * 完全留空时维持兼容行为（已验签即放行），但启动时告警。
 	 */
 	private Map<String, List<String>> allowedCallers = new LinkedHashMap<>();
 
@@ -123,6 +132,22 @@ public class InnerProperties implements InitializingBean {
 				+ breakerFailures);
 		}
 		requirePositive("breaker-pause", breakerPause);
+		if (callerSecrets != null) {
+			for (Map.Entry<String, String> e : callerSecrets.entrySet()) {
+				String v = e.getValue() == null ? "" : e.getValue().strip();
+				if (v.length() < MIN_SECRET_LENGTH) {
+					throw new IllegalStateException("mugsun.cloud.inner.caller-secrets." + e.getKey()
+						+ " 至少要 " + MIN_SECRET_LENGTH + " 个字符，现在只有 " + v.length() + " 个");
+				}
+				e.setValue(v);
+			}
+		}
+		if (!secret.isEmpty() && (allowedCallers == null || allowedCallers.isEmpty())) {
+			// 核-16 残留提示：空名单 = 任一持共用密钥的服务可调全部内部接口（含改密/注册/写参数）
+			org.slf4j.LoggerFactory.getLogger(InnerProperties.class).warn(
+				"未配置 mugsun.cloud.inner.allowed-callers 白名单：任一持有共用密钥的服务可调用本服务全部内部接口。"
+				+ "建议为敏感路径（如参数写入、口令记录、日志清理、租户清除）配置白名单，并逐步为各调用方设置专属 caller-secrets");
+		}
 	}
 
 	private static void requirePositive(String name, Duration value) {
@@ -154,15 +179,35 @@ public class InnerProperties implements InitializingBean {
 		return previousSecret.getBytes(StandardCharsets.UTF_8);
 	}
 
-	boolean isCallerAllowed(String path, String caller) {
+	public boolean isCallerAllowed(String path, String caller) {
 		if (allowedCallers == null || allowedCallers.isEmpty()) {
 			return true;
 		}
+		// 严格白名单：配了表就只认表内条目，未列出的路径拒绝（核-16）
 		List<String> allowed = allowedCallers.get(path);
-		if (allowed == null || allowed.isEmpty()) {
-			return true;
+		return allowed != null && allowed.contains(caller);
+	}
+
+	/** 某调用方配了专属密钥没有（配了则共用密钥对它失效，见 {@link #keyForCaller}） */
+	public boolean hasCallerSecret(String caller) {
+		return callerSecrets != null && caller != null
+			&& callerSecrets.get(caller) != null && !callerSecrets.get(caller).isBlank();
+	}
+
+	/** 按调用方选签名密钥：有专属密钥用专属的，没有回退共用密钥（兼容滚动期） */
+	byte[] keyForCaller(String caller) {
+		if (hasCallerSecret(caller)) {
+			return callerSecrets.get(caller).strip().getBytes(StandardCharsets.UTF_8);
 		}
-		return allowed.contains(caller);
+		return key();
+	}
+
+	public Map<String, String> getCallerSecrets() {
+		return callerSecrets;
+	}
+
+	public void setCallerSecrets(Map<String, String> callerSecrets) {
+		this.callerSecrets = callerSecrets == null ? new LinkedHashMap<>() : new LinkedHashMap<>(callerSecrets);
 	}
 
 	/** 一个内部接口的名额里同一个租户最多占几个：配了就用配的，没配就留出四分之一、至少 1 个给别的租户 */
