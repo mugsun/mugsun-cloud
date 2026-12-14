@@ -561,7 +561,11 @@ for svc in ${JAVA_SERVICES}; do
 	done
 done
 # 配置中心：重启以后 AI 服务连数据库用的是配置中心里的地址。这一项在包里的 application-prod.yml 里也有值，
-# 所以这同时说明：启动时读到了配置中心，配置中心的值盖过了包里分环境的文件，数据库连接这类配置可以放在配置中心
+# 所以这同时说明：启动时读到了配置中心，配置中心的值盖过了包里分环境的文件，数据库连接这类配置可以放在配置中心。
+# 前面故意让各服务抢在数据库与 Nacos 之前启动：AI 在 Nacos 就绪前读完配置就会回退到包里的地址
+# （连的是同一个库，只是没有配置中心加的应用名），之后不会自己换。所以这里在依赖都就绪后把 AI
+# 显式重启一次再查——这等价于正常编排下 depends_on 保证的启动顺序（nacos-init 完成才起 AI）。
+docker restart "$(cid ai)" >/dev/null
 waited=0
 until [ "$(config_named_connections)" -gt 0 ]; do
 	[ "${waited}" -lt 60 ] || fail "重启以后 AI 服务连数据库用的不是配置中心里的地址：启动时没有读到 mugsun-ai-prod.yaml，或者被包里的配置盖过了"
