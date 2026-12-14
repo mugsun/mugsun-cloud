@@ -4,7 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mugsun.boot.auth.spi.AuthAccount;
 import com.mugsun.boot.auth.spi.AuthAccountPort;
 import com.mugsun.boot.auth.spi.OpenUserSummary;
+import com.mugsun.boot.system.spi.FormSchemaSnapshot;
 import com.mugsun.boot.system.spi.OrgDirectoryPort;
+import com.mugsun.boot.system.spi.OverviewCounts;
+import com.mugsun.boot.system.spi.ReportDatasetMeta;
+import com.mugsun.boot.system.spi.SystemAnalyticsPort;
 import com.mugsun.boot.system.spi.UserOption;
 import com.mugsun.boot.system.spi.UserProfile;
 import com.mugsun.cloud.common.inner.InnerClient;
@@ -112,6 +116,35 @@ class UserApiTest {
 				assertThat(ctx).hasSingleBean(UserInnerExchange.class);
 				assertThat(ctx).hasSingleBean(OrgDirectoryPort.class);
 				assertThat(ctx).hasSingleBean(AuthAccountPort.class);
+				assertThat(ctx).hasSingleBean(SystemAnalyticsPort.class);
+				assertThat(ctx.getBean(SystemAnalyticsPort.class)).isInstanceOf(RemoteSystemAnalyticsPort.class);
 			});
+	}
+
+	@Test
+	void systemAnalyticsRemotePortDelegatesTypedResults() {
+		InnerClient client = mock(InnerClient.class);
+		when(client.call(eq("mugsun-system"), eq(InnerPaths.SYSTEM_ANALYTICS_OVERVIEW), any()))
+			.thenReturn(mapper.valueToTree(new OverviewCounts(3L, 2L, 1L)));
+		when(client.call(eq("mugsun-system"), eq(InnerPaths.SYSTEM_ANALYTICS_DATASETS), any()))
+			.thenReturn(mapper.valueToTree(List.of(
+				new ReportDatasetMeta("user_status", "用户状态分布", "org", "desc", List.of("name", "value")))));
+		when(client.call(eq("mugsun-system"), eq(InnerPaths.SYSTEM_ANALYTICS_QUERY), any()))
+			.thenReturn(mapper.valueToTree(List.of(Map.of("name", "启用", "key", "enabled", "value", 4))));
+		when(client.call(eq("mugsun-system"), eq(InnerPaths.SYSTEM_ANALYTICS_FORM), any()))
+			.thenReturn(mapper.valueToTree(new FormSchemaSnapshot("请假", "{}", null)));
+
+		UserInnerExchange exchange = new InnerExchangeFactory(client, mapper).create(UserInnerExchange.class, "mugsun-system");
+		RemoteSystemAnalyticsPort port = new RemoteSystemAnalyticsPort(exchange);
+
+		assertThat(port.overviewCounts("000000")).isEqualTo(new OverviewCounts(3L, 2L, 1L));
+		assertThat(port.listDatasets()).extracting(ReportDatasetMeta::key).containsExactly("user_status");
+		assertThat(port.supportsDataset("user_status")).isTrue();
+		assertThat(port.supportsDataset("missing")).isFalse();
+		assertThat(port.queryDataset("user_status", "000000", Map.of())).hasSize(1);
+		assertThat(port.findActiveForm("leave", "000000")).isEqualTo(new FormSchemaSnapshot("请假", "{}", null));
+		assertThat(port.queryDataset(" ", null, null)).isEmpty();
+		assertThat(port.findActiveForm(" ", "000000")).isNull();
+		assertThat(port.supportsDataset(" ")).isFalse();
 	}
 }

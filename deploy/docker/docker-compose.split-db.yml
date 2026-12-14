@@ -1,0 +1,64 @@
+# Database-per-Service 物理分库拓扑叠加编排（与 docker-compose.yml 叠加使用）：
+#
+#   docker compose -f deploy/docker/docker-compose.yml -f deploy/docker/docker-compose.split-db.yml up -d --build
+#
+# 效果：
+#   - 保持默认单库模式零变更；叠加本文件后切换为 10 个物理隔离数据库：
+#     mugsun（system/develop/job）、mugsun_track（track）、
+#     mugsun_log（log）、mugsun_flow（flow）、mugsun_desk（desk）、
+#     mugsun_resource（resource）、mugsun_report（report）、
+#     mugsun_gis（gis + PostGIS）、mugsun_ai（ai + pgvector）、mugsun_auth（auth）。
+#   - 8 个独立域库中不存在 sys_user/sys_role/sys_dept/sys_tenant/sys_param 等主库表，
+#     从数据库物理层面彻底杜绝任何隐蔽跨库 SQL。
+services:
+  postgres:
+    volumes:
+      - ./01-init-split-db.sh:/docker-entrypoint-initdb.d/01-init-split-db.sh:ro
+
+  log:
+    environment:
+      JDBC_URL: jdbc:postgresql://${MUGSUN_NET_PREFIX:-172.30.89}.13:5432/mugsun_log
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration/log
+
+  flow:
+    environment:
+      JDBC_URL: jdbc:postgresql://${MUGSUN_NET_PREFIX:-172.30.89}.13:5432/mugsun_flow
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration/flow
+
+  desk:
+    environment:
+      JDBC_URL: jdbc:postgresql://${MUGSUN_NET_PREFIX:-172.30.89}.13:5432/mugsun_desk
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration/desk
+
+  resource:
+    environment:
+      JDBC_URL: jdbc:postgresql://${MUGSUN_NET_PREFIX:-172.30.89}.13:5432/mugsun_resource
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration/resource
+
+  report:
+    environment:
+      JDBC_URL: jdbc:postgresql://${MUGSUN_NET_PREFIX:-172.30.89}.13:5432/mugsun_report
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration/report
+
+  gis:
+    environment:
+      JDBC_URL: jdbc:postgresql://${MUGSUN_NET_PREFIX:-172.30.89}.13:5432/mugsun_gis
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration/gis
+
+  ai:
+    environment:
+      JDBC_URL: jdbc:postgresql://${MUGSUN_NET_PREFIX:-172.30.89}.13:5432/mugsun_ai
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration/ai
+
+  auth:
+    environment:
+      JDBC_URL: jdbc:postgresql://${MUGSUN_NET_PREFIX:-172.30.89}.13:5432/mugsun_auth
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration/auth

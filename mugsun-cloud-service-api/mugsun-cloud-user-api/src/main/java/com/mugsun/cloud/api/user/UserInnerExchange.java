@@ -2,6 +2,9 @@ package com.mugsun.cloud.api.user;
 
 import com.mugsun.boot.auth.spi.AuthAccount;
 import com.mugsun.boot.auth.spi.OpenUserSummary;
+import com.mugsun.boot.system.spi.FormSchemaSnapshot;
+import com.mugsun.boot.system.spi.OverviewCounts;
+import com.mugsun.boot.system.spi.ReportDatasetMeta;
 import com.mugsun.boot.system.spi.UserOption;
 import com.mugsun.boot.system.spi.UserProfile;
 import com.mugsun.cloud.common.inner.InnerPaths;
@@ -103,4 +106,39 @@ public interface UserInnerExchange {
 
 	@InnerMethod(InnerPaths.SYSTEM_AUTH_OPEN_USER_COUNT)
 	CountResponse countOpenUsers();
+
+	@InnerMethod(InnerPaths.SYSTEM_ORG_USERS_BY_ROLE)
+	List<Long> findUserIdsByRole(@InnerParam("roleCode") String roleCode, @InnerParam("tenantId") String tenantId);
+
+	@InnerMethod(InnerPaths.SYSTEM_ORG_USERS_BY_DEPT)
+	List<Long> findUserIdsByDept(@InnerParam("deptId") Long deptId, @InnerParam("tenantId") String tenantId);
+
+	@InnerMethod(InnerPaths.SYSTEM_ORG_USERS_BY_POST)
+	List<Long> findUserIdsByPost(@InnerParam("postId") Long postId, @InnerParam("tenantId") String tenantId);
+
+	@InnerMethod(InnerPaths.SYSTEM_ORG_DEPT_LEADERS)
+	List<Long> findDeptLeaderIdsByUser(@InnerParam("userId") Long userId);
+
+	@InnerMethod(InnerPaths.SYSTEM_ORG_USER_IN_TENANT)
+	FlagResponse existsUserInTenant(@InnerParam("userId") Long userId, @InnerParam("tenantId") String tenantId);
+
+	@InnerMethod(InnerPaths.SYSTEM_ORG_USERS_BY_TENANT)
+	List<Long> findUserIdsByTenant(@InnerParam("tenantId") String tenantId);
+
+	@InnerMethod(InnerPaths.SYSTEM_ORG_USERNAMES_BY_IDS)
+	Map<Long, String> findUsernamesByIds(@InnerParam("userIds") Collection<Long> userIds);
+
+	@InnerMethod(InnerPaths.SYSTEM_ANALYTICS_OVERVIEW)
+	OverviewCounts overviewCounts(@InnerParam("tenantId") String tenantId);
+
+	@InnerMethod(InnerPaths.SYSTEM_ANALYTICS_DATASETS)
+	List<ReportDatasetMeta> listDatasets();
+
+	@InnerMethod(InnerPaths.SYSTEM_ANALYTICS_QUERY)
+	List<Map<String, Object>> queryDataset(@InnerParam("key") String key,
+										   @InnerParam("tenantId") String tenantId,
+										   @InnerParam("filters") Map<String, String> filters);
+
+	@InnerMethod(InnerPaths.SYSTEM_ANALYTICS_FORM)
+	FormSchemaSnapshot findActiveForm(@InnerParam("formKey") String formKey, @InnerParam("tenantId") String tenantId);
 }

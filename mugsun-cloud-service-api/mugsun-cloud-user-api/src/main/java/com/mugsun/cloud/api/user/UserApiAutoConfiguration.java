@@ -2,6 +2,7 @@ package com.mugsun.cloud.api.user;
 
 import com.mugsun.boot.auth.spi.AuthAccountPort;
 import com.mugsun.boot.system.spi.OrgDirectoryPort;
+import com.mugsun.boot.system.spi.SystemAnalyticsPort;
 import com.mugsun.cloud.rpc.InnerExchangeFactory;
 import com.mugsun.cloud.rpc.MugsunCloudRpcAutoConfiguration;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,5 +40,12 @@ public class UserApiAutoConfiguration {
 	@ConditionalOnMissingBean(AuthAccountPort.class)
 	public AuthAccountPort remoteAuthAccountPort(UserInnerExchange exchange) {
 		return new RemoteAuthAccountPort(exchange);
+	}
+
+	@Bean
+	@ConditionalOnBean(UserInnerExchange.class)
+	@ConditionalOnMissingBean(SystemAnalyticsPort.class)
+	public SystemAnalyticsPort remoteSystemAnalyticsPort(UserInnerExchange exchange) {
+		return new RemoteSystemAnalyticsPort(exchange);
 	}
 }

@@ -292,6 +292,14 @@
       "why": "单体版里登录、注册、改密、找回密码、在线会话、社交登录、开放接口直连 sys_user；微服务版里 auth 不直连 system 用户表。",
       "same": "auth 服务经 HMAC 双向签名的内部接口向 system 读写账号凭据、注册建号并绑定默认角色；system 服务内本地实现自动让位。",
       "tests": ["UserApiTest", "OrgAndAuthEndpointsTest"]
+    },
+    "com.mugsun.cloud.api.user.RemoteSystemAnalyticsPort": {
+      "title": "工作台概览、无状态报表数据集与表单定义远程查询",
+      "how": "forward",
+      "related": ["com.mugsun.cloud.api.user.UserInnerExchange", "com.mugsun.cloud.system.SystemAnalyticsEndpoints"],
+      "why": "单体版里工作台、报表与审批流直查 sys_user/sys_dept/sys_role/sys_form；微服务版里这些表归 system 独占，各服务可物理分库。",
+      "same": "desk/report/flow 经内部接口向 system 查询白名单聚合数据集、概览计数与表单快照；system 内本地实现自动让位。",
+      "tests": ["UserApiTest", "OrgAndAuthEndpointsTest"]
     }
   },
   "differs": [

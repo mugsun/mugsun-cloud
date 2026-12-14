@@ -8,12 +8,12 @@
 
 | | 是什么 | 现在有多少 |
 | --- | --- | --- |
-| 一 | 同一件事，两边各有一个实现 | 36 处 |
+| 一 | 同一件事，两边各有一个实现 | 37 处 |
 | 二 | 业务上两边做法不同 | 1 处 |
 | 三 | 单体版有、这边不带的类 | 1 个 |
-| 四 | 只有微服务版才有的类 | 133 个 |
+| 四 | 只有微服务版才有的类 | 137 个 |
 
-微服务版手写的类一共 196 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
+微服务版手写的类一共 202 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
 
 ## 这一页怎么保持是对的
 
@@ -41,7 +41,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 2. 第一节、第二节的每一处都有测试，名字列在各自下面。
 3. 同一组请求分别发给单体版和微服务版，逐个对比返回的结果：**还没有做**，排在各模块拆完以后。
 
-## 一、同一件事，两边各有一个实现（36 处）
+## 一、同一件事，两边各有一个实现（37 处）
 
 单体版里各模块在同一个进程里，互相直接调用。微服务版里它们在不同的服务里，所以同一个接口这边另写了一个实现。接口本身在同步来的代码里，两边用的是同一个。做法有两种：
 
@@ -444,6 +444,17 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 - 怎么保证一样：auth 服务经 HMAC 双向签名的内部接口向 system 读写账号凭据、注册建号并绑定默认角色；system 服务内本地实现自动让位。
 - 测试：`UserApiTest`、`OrgAndAuthEndpointsTest`
 
+### 37. 工作台概览、无状态报表数据集与表单定义远程查询
+
+- 接口：`system.spi.SystemAnalyticsPort`（同步在 mugsun-cloud-common）
+- 单体版的实现：`system.service.LocalSystemAnalyticsPort`（同步在 mugsun-cloud-system）
+- 微服务版的实现：`api.user.RemoteSystemAnalyticsPort`（mugsun-cloud-user-api）
+- 一起用到的手写类：`api.user.UserInnerExchange`（mugsun-cloud-user-api）、`system.SystemAnalyticsEndpoints`（mugsun-cloud-system）
+- 为什么另写：单体版里工作台、报表与审批流直查 sys_user/sys_dept/sys_role/sys_form；微服务版里这些表归 system 独占，各服务可物理分库。
+- 做法：转给对方服务
+- 怎么保证一样：desk/report/flow 经内部接口向 system 查询白名单聚合数据集、概览计数与表单快照；system 内本地实现自动让位。
+- 测试：`UserApiTest`、`OrgAndAuthEndpointsTest`
+
 ## 二、业务上两边做法不同（1 处）
 
 同一个功能，用户在两个版本里看到的不一样。每一处都是暂时没法做成一样，原因写在下面。
@@ -465,7 +476,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 
 另外有两样也不同步：单体版的打包模块 `mugsun-boot-server`（只有 pom 和测试），和各模块的测试代码。业务测试在 mugsun-boot 里跑。
 
-## 四、只有微服务版才有的类（133 个）
+## 四、只有微服务版才有的类（137 个）
 
 单体版是一个进程，用不着这些。每个类后面的话是它类注释的第一句。
 
@@ -483,7 +494,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `LogSecretsMasking`：把 `LogSecrets` 接到日志的出口上：给每个写日志的出口（控制台、日志文件）的格式外面包一层 `MaskedLayout`。
   - `MaskedLayout`：包在原来的格式外面：一行日志照原样排好以后，整行过一遍 `LogSecrets.mask` 再交出去。
 
-### mugsun-cloud-rpc（26 个）
+### mugsun-cloud-rpc（28 个）
 
 零数据库依赖的内部通信内核：HMAC 双向验签、双密钥滚动轮换、调用方白名单、防重放、租户级熔断与公平队列、全链路灰度与声明式 @InnerExchange 代理。
 
@@ -496,6 +507,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `InnerEndpoint`：一个只给别的服务调用的接口。
   - `InnerGate`：一个内部接口的名额：同时最多放 `limit` 个请求进去处理，其中同一个租户最多 `perTenant` 个。
   - `InnerMappingGuard`：启动时检查：不允许有 Controller 挂在 `/inner` 下，有就拒绝启动。
+  - `InnerMetrics`：内部调用 Micrometer 指标埋点助手：在 Prometheus 暴露 `mugsun.inner.client.duration` 与 `mugsun.inner.server.duration` 耗时与结果分布；无 Micrometer 依赖时安全静默跳过。
   - `InnerNonceStore`：记住最近用过的随机串，让同一个请求不能被重放第二次。
   - `InnerPaths`：现有的内部接口。
   - `InnerProperties`：服务之间互相调用（`/inner` 开头的接口）的配置，前缀 `mugsun.cloud.inner`。
@@ -503,6 +515,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `InnerRequestFilter`：`/inner` 下的请求全部由这个过滤器处理：验签通过就调用对应的 `InnerEndpoint`，不通过就拒绝，不再往后传。
   - `InnerTenantScope`：内部调用的租户上下文桥接点：让 `mugsun-cloud-rpc` 无需依赖业务公共层的租户实现，运行时通过 `ServiceLoader` 自动接入业务租户上下文，未接入时退回本类自带的线程局部租户上下文。
   - `ServiceNames`：可选服务在注册中心里的名字，发起内部调用时用。
+  - `W3cTraceContext`：W3C Trace Context（`traceparent: 00---`）跨服务链路传播工具：解析/生成标准 32 位 trace-id 与 16 位子 span-id，并在服务间 `/inner` 调用两端自动维护 SLF4J MDC，与 OpenTelemetry / Jaeger / Tempo / 网关 `TraceIdFilter` 无缝对齐。
 - `common.lane`
   - `InstanceLane`：这个实例自己的灰度标记（`mugsun.cloud.lane`，环境变量 `MUGSUN_LANE`）。
   - `LaneContext`：当前这次请求的灰度标记。
@@ -552,7 +565,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `TranslateResponseBodyAdvice`：响应体自动批量回显切面：仅拦截返回 `R` 的控制器响应，委托 `BatchTranslator` 一次性批量填充带有 `Translate` 注解的展示字段；未标注注解的对象走 O(1) 缓存快路径零开销跳过。
   - `TranslateType`：声明式字段回显的翻译维度。
 
-### mugsun-cloud-gateway（41 个）
+### mugsun-cloud-gateway（43 个）
 
 网关：所有请求的入口。转发、限流、黑白名单、灰度发布、动态路由、访问日志都在这里。
 
@@ -590,6 +603,8 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `Quota`：一条限额，写成 `次数/时长`，例如 `600/60s`。
   - `RateLimitRules`：限流的规则：一条默认的限额，加上给个别路径前缀单独定的限额。
   - `RateLimiter`：数请求：每条规则下的每个客户端一个令牌桶，桶放在这个网关实例的内存里。
+  - `ReactiveRateLimiter`：响应式限流器契约：返回 0 表示放行；大于 0 表示需等待的纳秒数。
+  - `RedisReactiveRateLimiter`：分布式异步 Redis 限流器：基于 Bucket4j + Lettuce `AsyncProxyManager`，全程非阻塞运行在网关事件循环；多网关副本共享同一份全局令牌桶，Redis 超时或断连时自动降级到本地内存 `RateLimiter`，绝不拖垮网关。
   - `RejectionReport`：把「有请求被限流拒绝了」记进日志，又不让日志被刷满。
 - `gateway.route`
   - `DynamicRouteConfiguration`：动态路由的总开关：`mugsun.gateway.dynamic-routes` 不是 true 时，下面三个对象一个都不创建，网关的路由只有 application.yml 里写的那些。

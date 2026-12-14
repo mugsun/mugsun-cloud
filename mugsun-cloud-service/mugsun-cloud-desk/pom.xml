@@ -34,6 +34,11 @@
 			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-cloud-desk-api</artifactId>
 		</dependency>
+		<!-- 工作台概览统计当前用户待办数：经 flow-api 内部接口向审批流服务查询，零跨库 SQL -->
+		<dependency>
+			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-cloud-flow-api</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>

@@ -210,6 +210,39 @@ public final class InnerPaths {
 	/** system 服务提供：统计当前租户下开放接口用户总数，给 auth 开放接口演示用 */
 	public static final String SYSTEM_AUTH_OPEN_USER_COUNT = "/inner/system/auth-account/open-user-count";
 
+	/** system 服务提供：按角色编码查询用户编号列表（按指定租户收口），给审批流候选人解析用 */
+	public static final String SYSTEM_ORG_USERS_BY_ROLE = "/inner/system/org/users/by-role";
+
+	/** system 服务提供：按部门编号查询用户编号列表（按指定租户收口），给审批流候选人解析用 */
+	public static final String SYSTEM_ORG_USERS_BY_DEPT = "/inner/system/org/users/by-dept";
+
+	/** system 服务提供：按岗位编号查询用户编号列表（按指定租户收口），给审批流候选人解析用 */
+	public static final String SYSTEM_ORG_USERS_BY_POST = "/inner/system/org/users/by-post";
+
+	/** system 服务提供：查询用户所在部门负责人编号列表，给审批流部门负责人占位解析用 */
+	public static final String SYSTEM_ORG_DEPT_LEADERS = "/inner/system/org/dept/leaders";
+
+	/** system 服务提供：校验指定用户是否属于指定租户，给审批流租户边界校验用 */
+	public static final String SYSTEM_ORG_USER_IN_TENANT = "/inner/system/org/user/in-tenant";
+
+	/** system 服务提供：查询指定租户全部未删除用户编号列表，给审批流实例租户过滤用 */
+	public static final String SYSTEM_ORG_USERS_BY_TENANT = "/inner/system/org/users/by-tenant";
+
+	/** system 服务提供：按用户编号集合批量查询登录用户名，给审批流历史节点回显用 */
+	public static final String SYSTEM_ORG_USERNAMES_BY_IDS = "/inner/system/org/users/usernames";
+
+	/** system 服务提供：工作台概览计数（用户/部门/角色），给工作台服务用 */
+	public static final String SYSTEM_ANALYTICS_OVERVIEW = "/inner/system/analytics/overview";
+
+	/** system 服务提供：已注册白名单报表数据集元信息清单，给报表服务用 */
+	public static final String SYSTEM_ANALYTICS_DATASETS = "/inner/system/analytics/datasets";
+
+	/** system 服务提供：执行白名单聚合数据集查询，给工作台与报表服务用 */
+	public static final String SYSTEM_ANALYTICS_QUERY = "/inner/system/analytics/query";
+
+	/** system 服务提供：按表单标识与租户查询已发布表单定义快照，给审批流绑定表单用 */
+	public static final String SYSTEM_ANALYTICS_FORM = "/inner/system/analytics/form";
+
 	private InnerPaths() {
 	}
 }

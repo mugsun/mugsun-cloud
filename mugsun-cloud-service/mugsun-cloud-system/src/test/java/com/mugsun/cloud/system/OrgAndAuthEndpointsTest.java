@@ -4,7 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mugsun.boot.auth.spi.AuthAccount;
 import com.mugsun.boot.auth.spi.AuthAccountPort;
 import com.mugsun.boot.auth.spi.OpenUserSummary;
+import com.mugsun.boot.system.spi.FormSchemaSnapshot;
 import com.mugsun.boot.system.spi.OrgDirectoryPort;
+import com.mugsun.boot.system.spi.OverviewCounts;
+import com.mugsun.boot.system.spi.ReportDatasetMeta;
+import com.mugsun.boot.system.spi.SystemAnalyticsPort;
 import com.mugsun.boot.system.spi.UserOption;
 import com.mugsun.boot.system.spi.UserProfile;
 import com.mugsun.cloud.common.inner.InnerCall;
@@ -69,6 +73,27 @@ class OrgAndAuthEndpointsTest {
 			.isEqualTo(List.of(new OpenUserSummary("bob", "鲍勃")));
 		assertThat(cfg.authOpenUserCountEndpoint(port, mapper).handle(call(Map.of())))
 			.isEqualTo(new AuthAccountEndpoints.CountResponse(3L));
+	}
+
+	@Test
+	void analyticsEndpointsDelegateToPort() {
+		SystemAnalyticsPort port = mock(SystemAnalyticsPort.class);
+		OverviewCounts counts = new OverviewCounts(1L, 2L, 3L);
+		ReportDatasetMeta meta = new ReportDatasetMeta("user_status", "用户状态", "org", "d", List.of("name"));
+		FormSchemaSnapshot form = new FormSchemaSnapshot("请假", "{}", null);
+		when(port.overviewCounts("000000")).thenReturn(counts);
+		when(port.listDatasets()).thenReturn(List.of(meta));
+		when(port.queryDataset("user_status", "000000", Map.of("keyword", "启用"))).thenReturn(List.of(Map.of("name", "启用")));
+		when(port.findActiveForm("leave", "000000")).thenReturn(form);
+
+		SystemAnalyticsEndpoints cfg = new SystemAnalyticsEndpoints();
+		assertThat(cfg.analyticsOverviewEndpoint(port, mapper).handle(call(Map.of("tenantId", "000000")))).isEqualTo(counts);
+		assertThat(cfg.analyticsDatasetsEndpoint(port, mapper).handle(call(Map.of()))).isEqualTo(List.of(meta));
+		assertThat(cfg.analyticsQueryEndpoint(port, mapper).handle(call(Map.of(
+			"key", "user_status", "tenantId", "000000", "filters", Map.of("keyword", "启用")))))
+			.isEqualTo(List.of(Map.of("name", "启用")));
+		assertThat(cfg.analyticsFormEndpoint(port, mapper).handle(call(Map.of("formKey", "leave", "tenantId", "000000"))))
+			.isEqualTo(form);
 	}
 
 	private InnerCall call(Object body) {
