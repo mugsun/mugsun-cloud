@@ -313,6 +313,12 @@
 
 ### 修复
 
+- 物理分库首次启动会建出 8 个域库。此前 `psql -c` 不执行 `\gexec`，
+  脚本失败后数据目录已初始化，容器再启动会跳过初始化，这些库一直不存在
+- 可观测性编排叠在主编排上时，Prometheus 和 Grafana 挂
+  `deploy/observability/` 里的配置。此前路径按 `deploy/docker/` 解析，文件对不上
+- 分库冒烟的网关和 Prometheus 检查改为绕过 init 入口直接执行。
+  密钥已生成时，init 入口对 `show` 以外的命令直接退出，检查没跑也会报通过
 - 第三方库版本的比对漏了 `mugsun-cloud-ops` 下的 7 个服务，补进默认范围
   - 补上后查出任务服务的 guava 是 31.1，单体版是 33.3.1，已改成一致
   - 跟着 guava 走的 failureaccess、j2objc-annotations 也一致了

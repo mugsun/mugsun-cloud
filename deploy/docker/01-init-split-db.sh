@@ -15,9 +15,15 @@ SPLIT_DBS=(
   mugsun_auth
 )
 
+# psql -c 不会执行 \gexec：反斜杠被当成 SQL 发给服务器，建库失败，脚本退出。
+# 数据目录这时已经初始化完，容器再启动会跳过 initdb.d，这几个库就永远不会出现。
 for db in "${SPLIT_DBS[@]}"; do
-  psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
-    -c "SELECT 'CREATE DATABASE ${db} OWNER mugsun' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${db}')\gexec"
+  exists="$(psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" -tAc \
+    "SELECT 1 FROM pg_database WHERE datname='${db}'" | tr -d '[:space:]')"
+  if [[ "$exists" != "1" ]]; then
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
+      -c "CREATE DATABASE ${db} OWNER mugsun"
+  fi
 done
 
 # 仅在 GIS 独立库预装 PostGIS、在 AI 独立库预装 pgvector

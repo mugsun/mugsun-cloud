@@ -5,8 +5,9 @@
 services:
   prometheus:
     image: prom/prometheus:v3.2.1
+    # 和主编排叠加时，项目目录是第一个 -f 的目录（deploy/docker），相对路径按那里解析，不是按本文件所在目录。
     volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -22,8 +23,8 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${MUGSUN_GRAFANA_PASSWORD:?请设置 MUGSUN_GRAFANA_PASSWORD}
       GF_USERS_ALLOW_SIGN_UP: 'false'
     volumes:
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports:
       - '127.0.0.1:${MUGSUN_GRAFANA_PORT:-3000}:3000'

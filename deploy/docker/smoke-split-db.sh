@@ -80,11 +80,14 @@ import json, urllib.request, urllib.error, os
 PYEOF
 
 # 在 gateway 同网络内用 init 容器里的 python3 直连 gateway:8080 跑全套跨物理库接口验证
-"${COMPOSE[@]}" run --rm -T --no-deps \
+# init 镜像的入口是 gen-secrets.sh：密钥已经生成时，除了 show 以外的参数都直接退出 0，
+# 不会执行后面的 python。这里改入口，网关和 Prometheus 的检查才会真正跑。
+"${COMPOSE[@]}" run --rm -T --no-deps --entrypoint python3 \
+  -e PYTHONUNBUFFERED=1 \
   -e GATEWAY_URL="http://${NET_PREFIX}.12:8080" \
   -e PROM_URL="http://prometheus:9090" \
   -e ADMIN_PW="$ADMIN_PW" \
-  init python3 - <<'PYEOF'
+  init - <<'PYEOF'
 import json, os, sys, time, urllib.request, urllib.error
 
 gw = os.environ["GATEWAY_URL"]
