@@ -13,9 +13,9 @@
 | 一 | 同一件事，两边各有一个实现 | 37 处 |
 | 二 | 业务上两边做法不同 | 1 处 |
 | 三 | 单体版有、这边不带的类 | 1 个 |
-| 四 | 只有微服务版才有的类 | 137 个 |
+| 四 | 只有微服务版才有的类 | 138 个 |
 
-微服务版手写的类一共 202 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
+微服务版手写的类一共 203 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
 
 ## 这一页怎么保持是对的
 
@@ -478,7 +478,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 
 另外有两样也不同步：单体版的打包模块 `mugsun-boot-server`（只有 pom 和测试），和各模块的测试代码。业务测试在 mugsun-boot 里跑。
 
-## 四、只有微服务版才有的类（137 个）
+## 四、只有微服务版才有的类（138 个）
 
 单体版是一个进程，用不着这些。每个类后面的话是它类注释的第一句。
 
@@ -672,13 +672,14 @@ ai 服务的启动入口，和启动时的检查。
   - `DeskApplication`：工作台服务启动入口。
   - `DeskRequests`：读内部接口的请求里约好的几项：谁在看、他有没有公告管理权限、最多要几条、搜索词。
 
-### mugsun-cloud-admin（2 个）
+### mugsun-cloud-admin（3 个）
 
 监控中心：一个页面看网关和各服务的每个实例在不在线。
 
 - `admin`
   - `AdminApplication`：监控中心启动入口：一个页面看到网关和各服务的每个实例在不在线，用的是 Spring Boot Admin。
 - `admin.config`
+  - `MonitorTokenConfiguration`：监控中心直连各实例 `/actuator` 时带上监控令牌。
   - `SecurityConfiguration`：监控中心的登录。
 
 ### mugsun-cloud-log（1 个）
