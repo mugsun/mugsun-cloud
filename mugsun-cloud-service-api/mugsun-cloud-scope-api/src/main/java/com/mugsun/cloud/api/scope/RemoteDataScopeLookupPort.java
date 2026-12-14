@@ -64,8 +64,9 @@ public class RemoteDataScopeLookupPort implements DataScopeLookupPort {
 			return rules == null ? List.of() : rules;
 		} catch (InnerCallException e) {
 			if (!SharedStateSyncTask.isSyncing()) {
-				log.warn("启动期暂未连上 system 服务拉取数据权限规则（{}），暂以空集启动，就绪后由共享状态同步任务自动补齐", e.kind());
-				return List.of();
+				// 返回 null 而不是空集：加载器据此保持「未加载」态，引擎拒绝放行（架构第 6 项）
+				log.warn("启动期暂未连上 system 服务拉取数据权限规则（{}），暂保持未加载态拒绝放行，就绪后由共享状态同步任务自动补齐", e.kind());
+				return null;
 			}
 			throw e;
 		}

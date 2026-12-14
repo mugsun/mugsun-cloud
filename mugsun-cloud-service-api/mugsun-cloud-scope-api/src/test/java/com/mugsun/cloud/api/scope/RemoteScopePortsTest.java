@@ -127,8 +127,10 @@ class RemoteScopePortsTest {
 		when(exchange.loadApiScopeSnapshot()).thenThrow(offline);
 		when(exchange.listEnabledTenantDatasources()).thenThrow(offline);
 
-		assertThat(new RemoteDataScopeLookupPort(exchange, 10_000L).listEnabledRules()).isEmpty();
-		assertThat(new RemoteApiScopeLookupPort(exchange).loadSnapshot().rules()).isEmpty();
+		// 架构第 6 项：启动期连不上 system 时规则端口返回 null（保持「未加载」态拒绝放行），
+		// 不是空集（空集会被守卫/引擎当成「已加载且无任何限制」）；租户数据源端口维持空集语义不变
+		assertThat(new RemoteDataScopeLookupPort(exchange, 10_000L).listEnabledRules()).isNull();
+		assertThat(new RemoteApiScopeLookupPort(exchange).loadSnapshot()).isNull();
 		assertThat(new RemoteTenantDatasourceLookupPort(exchange).listEnabled()).isEmpty();
 	}
 }
