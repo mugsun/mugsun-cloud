@@ -373,7 +373,9 @@ system_addrs=($(ip_of system))
 # 它最后建一个没有任何角色的账号并登录，登录令牌放进交接用的卷，留给最后一步
 docker volume create "${handoff}" >/dev/null
 # 它调「AI 问图层」「AI 问埋点」时带上这个请求编号，下面到日志里找它
-trace_id="smoke-$(date +%s)-$$"
+# 编号必须是 32 位小写十六进制：网关只沿用这个形态的客户端编号（TraceIdFilter），
+# 其它写法会被丢弃换成网关生成的，后面按编号查日志就找不到了
+trace_id=$(printf '%032x' "$(( $(date +%s) * 1000000 + $$ ))")
 docker run --rm --network "${COMPOSE_PROJECT_NAME}_default" \
 	-e SYSTEM_ADDRS="${system_addrs[*]}" -e TRACE_ID="${trace_id}" \
 	-v "${COMPOSE_PROJECT_NAME}_secrets-service:/secrets/service:ro" -v "${handoff}:/handoff" \
