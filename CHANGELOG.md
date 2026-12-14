@@ -315,6 +315,9 @@
 
 ### 修复
 
+- 与单体版同一道冻结守卫（规划第 9 项）：根 pom enforcer 新增禁止引入 core 的
+  mugsun-starter-xss 与 mugsun-starter-holidays（boot 侧已有自己的实现，两边都不启用）
+
 - 网关多实例限流编排显式化（规划第 8 项）：Helm 图表在网关副本数或 HPA 上限大于 1
   且限流存储不是 REDIS 时直接拒绝渲染，以前默认 2 副本 + MEMORY 是静默按副本放大上限；
   Compose 加注释说明单实例默认内存桶、多实例必须显式 REDIS+URI；Redis 探测失败的
