@@ -505,7 +505,9 @@ export MUGSUN_GATEWAY_DENY_IPS=198.51.100.23
 | `MUGSUN_GATEWAY_RATE_LIMIT_STORE` | `MEMORY`（默认，各网关实例自己数）或 `REDIS`（多实例共用一份计数） | 
 | `MUGSUN_GATEWAY_RATE_LIMIT_REDIS_URI` | `REDIS` 时必填，例如 `redis://:口令@172.30.89.14:6379/3`。口令在这个变量里，不要打进日志 |
 | `MUGSUN_GATEWAY_RATE_LIMIT_KEY_PREFIX` | Redis 键前缀，留空是 `mugsun:gw:rl:` |
-| `MUGSUN_GATEWAY_RATE_LIMIT_REDIS_TIMEOUT_MILLIS` | 单次探测超时毫秒，超时或连不上就改用本机内存桶。留空是 200 |
+| `MUGSUN_GATEWAY_RATE_LIMIT_REDIS_TIMEOUT_MILLIS` | 单次探测超时毫秒，超时或连不上就改用本机内存桶并记警告（写明桶前缀与失败原因、同类原因 30 秒节流一条）。留空是 200 |
+
+**多网关实例必须用 REDIS 桶。** 计数存在网关内存里时，每个副本各数一份，同一地址的实际放行量是上限乘以副本数。编排侧的显式要求：Docker Compose 的网关是固定地址单实例，默认内存桶即可（扩多实例不在这套编排的能力内）；Kubernetes 的 Helm 图表在网关副本数或 HPA 上限大于 1 且限流存的不是 REDIS 时直接拒绝渲染，双保险之下漏配不会静默生效。REDIS 模式连不上或探测超时时本次请求改用本地桶（不拖垮网关），日志会打出桶前缀和原因；地址写错则启动拒绝。启动日志的「限流已启用」一行也会写明计数存在哪里，排障先看它。
 
 比如每个地址一分钟最多 600 个请求，其中登录一分钟最多 20 次、发短信验证码一分钟最多 5 次，埋点上报不在网关上限，办公网（`203.0.113.0/24`）不限：
 

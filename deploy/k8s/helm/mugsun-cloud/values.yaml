@@ -32,7 +32,8 @@ gatewayConfig:
   slowMillis: "3000"
   rateLimit: "600/60s"
   rateLimitPaths: "/auth/login=20/60s,/auth/captcha=30/60s"
-  # MEMORY：各网关副本自己数。要共用一份计数改为 REDIS，并填写不含明文口令的地址，或改由 Secret 注入 URI
+  # MEMORY：各网关副本自己数（只配单副本时用）。gateway 副本数或 HPA 上限大于 1 时必须改 REDIS，
+  # 模板会直接拒绝渲染：多副本共用一份计数靠 Redis，URI 含口令时改由 Secret 注入、不要写进 values
   rateLimitStore: "MEMORY"
   rateLimitRedisUri: ""
   rateLimitKeyPrefix: "mugsun:gw:rl:"

@@ -184,7 +184,9 @@ public final class RedisReactiveRateLimiter implements ReactiveRateLimiter, Auto
 		long prev = lastFallbackLogNanos.get();
 		if (now - prev >= FALLBACK_LOG_INTERVAL_NANOS && lastFallbackLogNanos.compareAndSet(prev, now)) {
 			String detail = ex.toString().replaceAll("://[^@\\s/]*@", "://***@");
-			log.warn("分布式 Redis 限流探测异常，已自动降级为本地内存桶：{}", detail);
+			// 退回本地桶是降级不是常态：日志要能看出是哪套桶、什么原因，运维才知道多实例限流正在失效
+			log.warn("分布式 Redis 限流探测异常，已自动降级为本地内存桶（桶前缀 {}，限流将按实例各自计数）：{}",
+				keyPrefix, detail);
 		}
 	}
 

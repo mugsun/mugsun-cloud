@@ -1,3 +1,7 @@
+{{- $gw := index .Values.services "gateway" -}}
+{{- if and $gw.enabled (ne .Values.gatewayConfig.rateLimitStore "REDIS") (or (gt (int ($gw.replicas | default 1)) 1) (and $gw.maxReplicas (gt (int $gw.maxReplicas) 1))) -}}
+{{- fail "gateway 多副本（replicas/maxReplicas 大于 1）必须用 REDIS 共享限流桶：请把 gatewayConfig.rateLimitStore 改为 REDIS 并经 Secret 注入 gatewayConfig.rateLimitRedisUri，或把 gateway.replicas 与 maxReplicas 都降为 1（单实例才可用 MEMORY 内存桶）" }}
+{{- end -}}
 {{- range $name, $svc := .Values.services }}
 {{- if $svc.enabled }}
 ---
