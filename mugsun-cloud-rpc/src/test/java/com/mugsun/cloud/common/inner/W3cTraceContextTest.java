@@ -47,11 +47,8 @@ class W3cTraceContextTest {
 
 		MDC.clear();
 		MDC.put(InnerProtocol.TRACE_MDC_KEY, "abc-123");
-		String raw = W3cTraceContext.childTraceparentFromMdc();
-		W3cTraceContext.Parsed fresh = W3cTraceContext.parse(raw);
-		assertThat(fresh).isNotNull();
-		assertThat(fresh.traceId()).hasSize(32);
-		assertThat(raw).doesNotContain("abc-123");
+		// 收不成 32 位十六进制：不发 traceparent，也不另起一条
+		assertThat(W3cTraceContext.childTraceparentFromMdc()).isNull();
 	}
 
 	@Test

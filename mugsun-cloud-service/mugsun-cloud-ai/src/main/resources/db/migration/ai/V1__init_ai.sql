@@ -322,6 +322,7 @@ CREATE TABLE IF NOT EXISTS ai_dataset (
 
 CREATE TABLE IF NOT EXISTS ai_dataset_table (
 	id              BIGINT PRIMARY KEY,
+	tenant_id       VARCHAR(12),
 	dataset_id      BIGINT NOT NULL,
 	datasource_id   BIGINT,
 	table_name      VARCHAR(64) NOT NULL,

@@ -186,14 +186,14 @@ deps_down() {
 
 # ---------- 本机的密钥 ----------
 
-# 各服务的配置里写的是 ${MUGSUN_INNER_SECRET:}，这个名字既可以是环境变量，也可以是配置文件里的一项。
+# 各服务的配置里写的是 ${MUGSUN_INNER_SECRET:} 这类占位符，这个名字既可以是环境变量，也可以是配置文件里的一项。
 # 写进 config/application-local.yml，脚本启动的和 IDE 里启动的服务（工作目录是仓库根目录时）读到的是同一个值
-ensure_secret() {
-	local secret has_content=0
-	if [ -n "${MUGSUN_INNER_SECRET:-}" ]; then
+ensure_one_secret() {
+	local name="${1}" comment="${2}" secret has_content=0
+	if [ -n "$(eval "printf '%s' \"\${${name}:-}\"")" ]; then
 		return 0
 	fi
-	if [ -f "${LOCAL_CONFIG}" ] && grep -q '^MUGSUN_INNER_SECRET:' "${LOCAL_CONFIG}"; then
+	if [ -f "${LOCAL_CONFIG}" ] && grep -q "^${name}:" "${LOCAL_CONFIG}"; then
 		return 0
 	fi
 	secret="$(od -An -N 32 -tx1 /dev/urandom | tr -d ' \n')"
@@ -207,11 +207,16 @@ ensure_secret() {
 			if [ "${has_content}" = 1 ]; then
 				echo
 			fi
-			echo "# 由 ./dev.sh 写入：服务之间互相调用用的密钥，各服务从这里读到同一个值。只给本机开发用，不进仓库"
-			echo "MUGSUN_INNER_SECRET: \"${secret}\""
+			echo "# 由 ./dev.sh 写入：${comment}。只给本机开发用，不进仓库"
+			echo "${name}: \"${secret}\""
 		} >> "${LOCAL_CONFIG}"
 	)
-	say "已生成服务之间调用用的密钥，写在 ${LOCAL_CONFIG}"
+	say "已生成 ${comment}，写在 ${LOCAL_CONFIG}"
+}
+
+ensure_secret() {
+	ensure_one_secret MUGSUN_INNER_SECRET "服务之间互相调用用的密钥，各服务从这里读到同一个值"
+	ensure_one_secret MUGSUN_MONITOR_TOKEN "监控中心直连各服务监控接口用的令牌，监控中心与各服务从这里读到同一个值"
 }
 
 # ---------- 打包 ----------

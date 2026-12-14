@@ -161,12 +161,12 @@ class GatewayRateLimitTest extends GatewayTestBase {
 		String client = "192.0.2.70";
 		pass(client, "/system/user/list", DEFAULT_LIMIT);
 
-		from(client, "/system/user/list").header("X-Trace-Id", "rate-limit-check-1").exchange()
+		from(client, "/system/user/list").header("X-Trace-Id", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb").exchange()
 			.expectStatus().isEqualTo(429)
-			.expectHeader().valueEquals("X-Trace-Id", "rate-limit-check-1");
+			.expectHeader().valueEquals("X-Trace-Id", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
 
 		// 访问日志在请求结束时才写，可能比客户端收到响应稍晚
-		await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(accessLine(output, "rate-limit-check-1"))
+		await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(accessLine(output, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"))
 			.get().asString()
 			.contains(" INFO ")
 			.contains("ip=192.0.2.70 method=GET uri=/system/user/list status=429 ")

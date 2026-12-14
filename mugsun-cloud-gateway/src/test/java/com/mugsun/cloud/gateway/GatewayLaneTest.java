@@ -249,20 +249,20 @@ class GatewayLaneTest {
 	void accessLogTellsWhichRequestsWentGrey(CapturedOutput output) {
 		rules(TESTER_GOES_CANARY);
 
-		reply(from(TESTER, "/mixed/ping").header("X-Trace-Id", "lane-log-1"));
-		reply(from(STRANGER, "/mixed/ping").header("X-Trace-Id", "lane-log-2"));
-		reply(from(TESTER, "/plain/ping").header("X-Trace-Id", "lane-log-3"));
-		reply(from(TESTER, "/grey-down/ping").header("X-Trace-Id", "lane-log-4"));
+		reply(from(TESTER, "/mixed/ping").header("X-Trace-Id", "00000000000000000000000000000001"));
+		reply(from(STRANGER, "/mixed/ping").header("X-Trace-Id", "00000000000000000000000000000002"));
+		reply(from(TESTER, "/plain/ping").header("X-Trace-Id", "00000000000000000000000000000003"));
+		reply(from(TESTER, "/grey-down/ping").header("X-Trace-Id", "00000000000000000000000000000004"));
 
-		assertThat(accessLine(output, "lane-log-1"))
-			.contains(" route=mixed to=127.0.0.1:" + CANARY.port() + " lane=canary end=ok trace=lane-log-1");
-		assertThat(accessLine(output, "lane-log-2"))
-			.contains(" route=mixed to=127.0.0.1:" + BASE.port() + " lane=- end=ok trace=lane-log-2");
+		assertThat(accessLine(output, "00000000000000000000000000000001"))
+			.contains(" route=mixed to=127.0.0.1:" + CANARY.port() + " lane=canary end=ok trace=00000000000000000000000000000001");
+		assertThat(accessLine(output, "00000000000000000000000000000002"))
+			.contains(" route=mixed to=127.0.0.1:" + BASE.port() + " lane=- end=ok trace=00000000000000000000000000000002");
 		// 带着标记，处理它的却是正式实例：这个服务没有灰度实例，或者灰度实例没连上
-		assertThat(accessLine(output, "lane-log-3"))
-			.contains(" route=plain to=127.0.0.1:" + BASE.port() + " lane=canary>base end=ok trace=lane-log-3");
-		assertThat(accessLine(output, "lane-log-4"))
-			.contains(" route=grey-down to=127.0.0.1:" + BASE.port() + " lane=canary>base end=ok trace=lane-log-4");
+		assertThat(accessLine(output, "00000000000000000000000000000003"))
+			.contains(" route=plain to=127.0.0.1:" + BASE.port() + " lane=canary>base end=ok trace=00000000000000000000000000000003");
+		assertThat(accessLine(output, "00000000000000000000000000000004"))
+			.contains(" route=grey-down to=127.0.0.1:" + BASE.port() + " lane=canary>base end=ok trace=00000000000000000000000000000004");
 	}
 
 	/** 改错了的规则整份不收，正在进行的灰度不受影响；规则清空以后，下一个请求就不再走灰度 */

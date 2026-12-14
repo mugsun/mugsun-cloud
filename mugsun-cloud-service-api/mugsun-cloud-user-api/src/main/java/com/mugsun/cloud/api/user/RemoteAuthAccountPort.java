@@ -48,6 +48,15 @@ public class RemoteAuthAccountPort implements AuthAccountPort {
 	}
 
 	@Override
+	public AuthAccount findByTenantAndPhone(String tenantId, String phone) {
+		if (tenantId == null || tenantId.isBlank() || phone == null || phone.isBlank()) {
+			return null;
+		}
+		return InnerTenantScope.execute(InnerTenantScope.ALL,
+			() -> exchange.findByTenantAndPhone(tenantId, phone));
+	}
+
+	@Override
 	public Map<Long, AuthAccount> findByIdsIgnoreTenant(Collection<Long> userIds) {
 		if (userIds == null || userIds.isEmpty()) {
 			return Map.of();

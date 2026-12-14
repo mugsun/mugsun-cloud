@@ -21,7 +21,6 @@ public final class TraceIds {
 	/** 编号在请求上下文里的属性名 */
 	public static final String ATTRIBUTE = TraceIds.class.getName() + ".traceId";
 
-	private static final int MAX_LENGTH = 64;
 	private static final String ZERO_TRACE_ID = "00000000000000000000000000000000";
 	private static final String ZERO_SPAN_ID = "0000000000000000";
 
@@ -29,21 +28,25 @@ public final class TraceIds {
 	}
 
 	/**
-	 * 客户端带来的编号能不能沿用：只能是字母、数字、连字符，1 到 64 位。规则和服务那边一致，
-	 * 别的写法一律不认，免得有人借它往日志里塞换行或别的内容。
+	 * 把客户端带来的编号规范成 32 位小写十六进制：本身是 32 位十六进制（大小写皆可）直接小写；
+	 * 带连字符的 UUID 形态去连字符后小写。其余写法返回 {@code null}。
+	 * 规则和服务那边（mugsun-boot 的 TraceIdFilter）一致，保证网关、服务日志与 traceparent 同号。
 	 */
+	public static String normalize(String value) {
+		if (value == null) {
+			return null;
+		}
+		String hex = value.replace("-", "");
+		if (hex.length() != 32) {
+			return null;
+		}
+		String lower = hex.toLowerCase(java.util.Locale.ROOT);
+		return isLowerHex(lower) ? lower : null;
+	}
+
+	/** 客户端带来的编号能不能沿用：规范化后是非空 32 位十六进制才算 */
 	public static boolean acceptable(String value) {
-		if (value == null || value.isEmpty() || value.length() > MAX_LENGTH) {
-			return false;
-		}
-		for (int i = 0; i < value.length(); i++) {
-			char c = value.charAt(i);
-			boolean ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-';
-			if (!ok) {
-				return false;
-			}
-		}
-		return true;
+		return normalize(value) != null;
 	}
 
 	/** 生成一个新编号：32 位十六进制。只用来对日志，不当凭据用，所以不需要密码学强度的随机数 */

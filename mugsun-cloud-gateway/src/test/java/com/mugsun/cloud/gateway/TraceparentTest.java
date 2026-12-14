@@ -32,11 +32,11 @@ class TraceparentTest extends GatewayTestBase {
 	@Test
 	void explicitXTraceIdTakesPrecedenceOverTraceparent() {
 		client().get().uri(raw("/ping"))
-			.header("X-Trace-Id", "explicit-trace-01")
+			.header("X-Trace-Id", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
 			.header("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
 			.exchange()
 			.expectStatus().isOk()
-			.expectHeader().valueEquals("X-Trace-Id", "explicit-trace-01");
+			.expectHeader().valueEquals("X-Trace-Id", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 	}
 
 	@Test

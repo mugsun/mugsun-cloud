@@ -69,6 +69,10 @@ public interface UserInnerExchange {
 	@InnerMethod(InnerPaths.SYSTEM_AUTH_BY_PHONE)
 	AuthAccount findLatestByPhone(@InnerParam("phone") String phone);
 
+	@InnerMethod(InnerPaths.SYSTEM_AUTH_BY_TENANT_PHONE)
+	AuthAccount findByTenantAndPhone(@InnerParam("tenantId") String tenantId,
+									 @InnerParam("phone") String phone);
+
 	@InnerMethod(InnerPaths.SYSTEM_AUTH_BY_IDS)
 	Map<Long, AuthAccount> findAuthByIdsIgnoreTenant(@InnerParam("userIds") Collection<Long> userIds);
 

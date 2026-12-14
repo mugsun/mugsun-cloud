@@ -18,8 +18,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 机器号：每个实例领到的不一样；领不到时用 1 继续跑、以后再领；续期时发现号没了就占回来、被别人领走了就换一个；
- * 停止和启动失败时把登记删掉。登记表用内存里的代替，行为和 Redis 那个一样；定时续期不等时间到，直接调。
+ * 机器号：每个实例领到的不一样；领不到时拒绝启动（不再共用 1 号继续跑）；续期时发现号没了就占回来、
+ * 被别人领走了就换一个、换不到就关应用；停止和启动失败时把登记删掉。
+ * 登记表用内存里的代替，行为和 Redis 那个一样；定时续期不等时间到，直接调。
  */
 class MachineNumberTest {
 
@@ -124,34 +125,46 @@ class MachineNumberTest {
 	}
 
 	@Test
-	void whenEveryNumberIsInUseItRunsWithTheFallbackAndClaimsOneLater() {
+	void whenEveryNumberIsInUseStartupIsRefusedInsteadOfSharingTheFallback() {
 		for (int number = MachineNumber.FIRST; number <= MachineNumber.LAST; number++) {
 			store.owners.put(number, "别的实例");
 		}
-		MachineNumber a = start("a");
-		assertThat(a.current()).isEqualTo(MachineNumber.UNASSIGNED);
 
-		store.owners.remove(50);
-		a.renew();
-		assertThat(a.current()).isEqualTo(50);
-		assertThat(store.owners).containsEntry(50, "a");
+		assertThatThrownBy(() -> start("a"))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("领不到机器号，拒绝启动");
+		// 没有哪个实例被顺手占上号，也没有留下半启动的续期线程
+		assertThat(store.owners).hasSize(MachineNumber.LAST - MachineNumber.FIRST + 1);
 	}
 
 	@Test
-	void whenRedisIsDownAtStartupItRunsWithTheFallbackAndClaimsOneLater() {
+	void whenRedisIsDownAtStartupStartupIsRefusedAndWorksAgainWhenRedisReturns() {
 		store.broken = true;
-		MachineNumber a = start("a");
-		List<Integer> told = new ArrayList<>();
-		a.onChange(told::add);
-		assertThat(a.current()).isEqualTo(MachineNumber.UNASSIGNED);
-
-		a.renew();
-		assertThat(a.current()).isEqualTo(MachineNumber.UNASSIGNED);
+		assertThatThrownBy(() -> start("a"))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("领不到机器号，拒绝启动");
 
 		store.broken = false;
-		a.renew();
+		assertThat(start("a").current()).isEqualTo(2);
+	}
+
+	/** 运行中号被别人领走、且号池再没有空号：弃用旧号并触发关应用，不拿别人的号继续生成主键 */
+	@Test
+	void losingTheNumberWithNoReplacementClosesTheInstance() {
+		List<String> closed = new ArrayList<>();
+		MachineNumber a = new MachineNumber(store, TTL, "a", () -> closed.add("closed"));
+		started.add(a);
+		a.afterPropertiesSet();
 		assertThat(a.current()).isEqualTo(2);
-		assertThat(told).containsExactly(MachineNumber.UNASSIGNED, 2);
+
+		store.owners.put(2, "别的实例");
+		for (int number = 3; number <= MachineNumber.LAST; number++) {
+			store.owners.put(number, "别的实例");
+		}
+		a.renew();
+
+		assertThat(closed).containsExactly("closed");
+		assertThat(a.current()).isEqualTo(MachineNumber.UNASSIGNED);
 	}
 
 	@Test

@@ -361,3 +361,11 @@
   - 后启动的服务连不上库、启动失败；实测整套起来后的连接数从占满降到 36 个左右
   - 配置项是 `mybatis-flex.datasource.primary.minimum-idle`，埋点库的池同样
   - 生产的 `max_connections` 怎么算，见部署文档新加的第 21 节
+- 监控接口直连必须带令牌，监控中心口令未改默认拒绝启动
+  - MonitorAccessFilter 不再把「没带转发头」当监控中心：直连带对
+    `MUGSUN_MONITOR_TOKEN`（头 X-Mugsun-Monitor-Token）才放行，health 本身只探活不回明细
+  - 监控中心经 SBA InstanceWebClientCustomizer 带上同一令牌；编排 gen-secrets
+    生成 64 位十六进制写进服务与监控中心各自的密钥文件（已有卷不回填，见部署文档）
+  - 非 dev 环境监控口令未配或仍是 mugsun 时拒绝启动
+- 机器号领不到拒绝启动，不再多实例共用 1 号
+  - 运行中续期丢号且补领不到时关应用等重启；关闭开关仍共用 1（只给单实例）

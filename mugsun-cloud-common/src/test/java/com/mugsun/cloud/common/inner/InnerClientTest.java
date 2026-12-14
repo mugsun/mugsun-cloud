@@ -121,10 +121,11 @@ class InnerClientTest {
 
 		TenantContext.execute("T10001", () -> client().call(TARGET, PATH, Map.of()));
 
+		// 本用例没有32位十六进制的日志编号（MDC），traceparent 不发（不对规范的编号另起链路会让同一次请求在日志里裂两段）；
+		// 带规范编号时的 traceparent 行为见 traceIdIsForwardedOnlyWhenWellFormed
 		assertThat(sent.get(0).headers().keySet()).containsExactlyInAnyOrder("Content-Type",
 			InnerProtocol.HEADER_CALLER, InnerProtocol.HEADER_TENANT, InnerProtocol.HEADER_TIMESTAMP,
-			InnerProtocol.HEADER_NONCE, InnerProtocol.HEADER_SIGNATURE, InnerProtocol.HEADER_WAIT,
-			W3cTraceContext.TRACEPARENT_HEADER);
+			InnerProtocol.HEADER_NONCE, InnerProtocol.HEADER_SIGNATURE, InnerProtocol.HEADER_WAIT);
 	}
 
 	/** 把「这边最多等多久」告诉对方，对方据此取消跑得太久的查询 */
@@ -201,11 +202,15 @@ class InnerClientTest {
 
 		assertThat(sent.get(0).headers().get("X-Trace-Id")).isEqualTo("abc-123");
 		assertThat(sent.get(1).headers()).doesNotContainKey("X-Trace-Id");
-		// 对不上 32 位十六进制的编号不写进 traceparent，但头本身每次都带
-		assertThat(W3cTraceContext.parse(sent.get(0).headers().get("traceparent"))).isNotNull();
-		assertThat(sent.get(0).headers().get("traceparent")).doesNotContain("abc-123");
-		assertThat(W3cTraceContext.parse(sent.get(1).headers().get("traceparent"))).isNotNull();
-		assertThat(sent.get(1).headers().get("traceparent")).doesNotContain("Injected");
+		// traceparent 只在日志编号本身是 32 位十六进制（经 TraceIdFilter 规范化后恒如此）时沿用它发出；
+		// 对不上规范时不发这个头、也不另起一条链路（X-Trace-Id 的旧口径仍照上转发）
+		assertThat(sent.get(0).headers()).doesNotContainKey("traceparent");
+		assertThat(sent.get(1).headers()).doesNotContainKey("traceparent");
+		MDC.put("traceId", "0123456789ABCDEF0123456789ABCDEF");
+		TenantContext.execute("000000", () -> client().call(TARGET, PATH, Map.of()));
+		String tp = sent.get(2).headers().get("traceparent");
+		assertThat(W3cTraceContext.parse(tp)).isNotNull();
+		assertThat(tp).contains("0123456789abcdef0123456789abcdef");
 	}
 
 	/** 用户这次请求的语言带给对方：对方报业务失败时，消息用同一种语言写 */

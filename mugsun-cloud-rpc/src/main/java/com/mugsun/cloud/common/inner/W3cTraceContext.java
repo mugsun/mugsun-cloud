@@ -85,11 +85,14 @@ public final class W3cTraceContext {
 	/**
 	 * 生成本次出站内部调用的 {@code traceparent}。
 	 * trace-id 沿用当前日志编号：已经是 32 位十六进制就用它（大写、带连字符会先规范化）；
-	 * 对不上规范时另起一条，不把原值写进这个头。
+	 * 对不上规范时不发这个头（返回 null），不另起一条链路，避免同一次请求在日志里裂成两段。
 	 * parent-id 用当前 span；还没有就现造一个并记进 MDC，同一次请求里连续的内部调用共用这一个父 span。
 	 */
 	public static String childTraceparentFromMdc() {
 		String traceId = w3cTraceId(MDC.get(InnerProtocol.TRACE_MDC_KEY));
+		if (traceId == null) {
+			return null;
+		}
 		String spanId = MDC.get(MDC_SPAN_ID);
 		if (!isValidSpanId(spanId)) {
 			spanId = newSpanId();
@@ -98,7 +101,7 @@ public final class W3cTraceContext {
 		return format(traceId, spanId);
 	}
 
-	/** 把日志里的请求编号收成合法的 W3C trace-id；收不成就新生成一条 */
+	/** 把日志里的请求编号收成合法的 W3C trace-id；收不成就返回 null（不另起一条） */
 	static String w3cTraceId(String current) {
 		if (isValidTraceId(current)) {
 			return current;
@@ -109,7 +112,7 @@ public final class W3cTraceContext {
 				return hex;
 			}
 		}
-		return newTraceId();
+		return null;
 	}
 
 	/** 解析 W3C {@code traceparent} 请求头；非法、版本为 ff 或全零时返回 {@code null} */

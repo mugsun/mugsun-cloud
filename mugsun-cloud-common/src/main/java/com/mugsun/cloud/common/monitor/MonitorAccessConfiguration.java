@@ -1,6 +1,7 @@
 package com.mugsun.cloud.common.monitor;
 
 import com.mugsun.boot.monitor.ActuatorAuthFilter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,9 +18,10 @@ import org.springframework.context.annotation.Configuration;
 public class MonitorAccessConfiguration {
 
 	@Bean
-	public FilterRegistrationBean<MonitorAccessFilter> monitorAccessFilter(ActuatorAuthFilter loginGate) {
+	public FilterRegistrationBean<MonitorAccessFilter> monitorAccessFilter(ActuatorAuthFilter loginGate,
+			@Value("${mugsun.cloud.monitor.token:}") String monitorToken) {
 		FilterRegistrationBean<MonitorAccessFilter> registration =
-			new FilterRegistrationBean<>(new MonitorAccessFilter(loginGate));
+			new FilterRegistrationBean<>(new MonitorAccessFilter(loginGate, monitorToken));
 		registration.setOrder(MonitorAccessFilter.ORDER);
 		return registration;
 	}

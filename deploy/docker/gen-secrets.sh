@@ -126,6 +126,11 @@ need_len "Redis 口令" "${redis_pw}" 32
 # 服务之间调用的共享密钥：四个业务服务用同一个，网关不用
 inner_secret="$(openssl rand -hex 32)"
 need_len "服务间调用的密钥" "${inner_secret}" 64
+# 监控中心直连各服务 /actuator 的令牌：业务服务校验、监控中心（与网关共用 gateway.env）发送，各写一份。
+# 网关进程不读这个变量；它只认网关转发过来的登录请求，令牌对它没有用。已有密钥卷沿用时不生成这一行，
+# 升级后监控页面的敏感接口会是空的（health 仍可探活），要恢复须按部署文档把同一串令牌补写进两个文件
+monitor_token="$(openssl rand -hex 32)"
+need_len "监控令牌" "${monitor_token}" 64
 # Nacos 签发令牌用的密钥要求是 Base64，原文不少于 32 字节
 nacos_token="$(openssl rand -base64 48 | tr -d '\n')"
 need_len "Nacos 令牌密钥" "${nacos_token}" 64
@@ -147,12 +152,14 @@ printf 'export MUGSUN_DB_PASSWORD=%s\n' "${db_pw}" > "${PG}.tmp"
 	echo "export REDIS_PASSWORD=${redis_pw}"
 	printf '%s\n' "${keys}" | sed 's/^/export /'
 	echo "export MUGSUN_INNER_SECRET=${inner_secret}"
+	echo "export MUGSUN_MONITOR_TOKEN=${monitor_token}"
 	echo "export MUGSUN_NACOS_USERNAME=${NACOS_SERVICE_USER}"
 	echo "export MUGSUN_NACOS_PASSWORD=${nacos_service_pw}"
 } > "${SERVICE}.tmp"
 {
 	echo "export MUGSUN_NACOS_USERNAME=${NACOS_SERVICE_USER}"
 	echo "export MUGSUN_NACOS_PASSWORD=${nacos_service_pw}"
+	echo "export MUGSUN_MONITOR_TOKEN=${monitor_token}"
 } > "${GATEWAY}.tmp"
 {
 	echo "export NACOS_AUTH_TOKEN=${nacos_token}"

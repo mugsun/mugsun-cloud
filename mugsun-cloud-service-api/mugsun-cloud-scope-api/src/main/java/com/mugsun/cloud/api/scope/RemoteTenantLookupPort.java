@@ -39,11 +39,11 @@ public class RemoteTenantLookupPort implements TenantLookupPort {
 	@Override
 	public Set<String> findPackageMenuKeys(Long packageId) {
 		if (packageId == null) {
-			return Set.of();
+			return null;
 		}
-		Set<String> keys = InnerTenantScope.execute(InnerTenantScope.ALL,
+		// null 是「套餐不存在/已停用」的哨兵语义（与启用空集区分），原样透传不吞成空集
+		return InnerTenantScope.execute(InnerTenantScope.ALL,
 			() -> exchange.findPackageMenuKeys(packageId));
-		return keys == null ? Set.of() : keys;
 	}
 
 	@Override

@@ -110,14 +110,14 @@ class GatewayEnvironmentSettingsTest extends GatewayTestBase {
 		assertThat(RECEIVED).extracting(Received::uri).containsExactly("/limited", "/limited");
 
 		// 访问日志设成了 problems：成功的请求不记，转发出错的才记。先发成功的，等出错的那一行出来了再确认成功的没有记
-		client().get().uri(raw("/fine")).header("X-Trace-Id", "env-settings-fine").exchange().expectStatus().isOk();
-		client().get().uri(raw("/dead/x")).header("X-Trace-Id", "env-settings-dead").exchange()
+		client().get().uri(raw("/fine")).header("X-Trace-Id", "0000000000000000000000000000f1e5").exchange().expectStatus().isOk();
+		client().get().uri(raw("/dead/x")).header("X-Trace-Id", "0000000000000000000000000000dead").exchange()
 			.expectStatus().isEqualTo(HttpStatus.BAD_GATEWAY);
 		await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
 			assertThat(output.getOut().lines()
-				.filter(line -> line.contains(" ACCESS ") && line.endsWith("trace=env-settings-dead")))
+				.filter(line -> line.contains(" ACCESS ") && line.endsWith("trace=0000000000000000000000000000dead")))
 				.singleElement().asString().contains(" uri=/dead/x status=502 "));
 		assertThat(output.getOut().lines().filter(line -> line.contains(" ACCESS ")))
-			.noneMatch(line -> line.endsWith("trace=env-settings-fine"));
+			.noneMatch(line -> line.endsWith("trace=0000000000000000000000000000f1e5"));
 	}
 }

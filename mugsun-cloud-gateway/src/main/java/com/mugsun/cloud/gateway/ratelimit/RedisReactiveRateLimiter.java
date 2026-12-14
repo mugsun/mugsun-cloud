@@ -27,7 +27,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * 多网关副本共享同一份全局令牌桶，Redis 超时或断连时自动降级到本地内存 {@link RateLimiter}，绝不拖垮网关。
  *
  * <p>构造时只检查地址写得对不对，不连 Redis。第一次扣减时才在弹性线程上建连；连不上就用本地桶，
- * 并隔几秒再试。已经连上以后，单次探测超时或命令失败同样回落到本地桶。
+ * 并隔几秒再试。已经连上以后，命令失败或探测超时就丢掉这条连接并进入同样的退避，本次请求回落本地桶，
+ * 不让后续每个请求都先等一遍探测超时。
  */
 public final class RedisReactiveRateLimiter implements ReactiveRateLimiter, AutoCloseable {
 
@@ -110,9 +111,31 @@ public final class RedisReactiveRateLimiter implements ReactiveRateLimiter, Auto
 			.timeout(timeout)
 			.map(RedisReactiveRateLimiter::waitNanosOf)
 			.onErrorResume(ex -> {
+				invalidateConnection(proxy);
 				logFallbackThrottled(ex);
 				return Mono.just(fallback.tryAcquire(rule, client));
 			});
+	}
+
+	/** 命令失败后丢掉当前连接并进入建连退避：下个请求直接用本地桶，不再逐个等探测超时 */
+	private void invalidateConnection(AsyncProxyManager<byte[]> failedProxy) {
+		StatefulRedisConnection<byte[], byte[]> stale = null;
+		synchronized (this) {
+			if (asyncProxyManager != failedProxy) {
+				return;
+			}
+			asyncProxyManager = null;
+			stale = connection;
+			connection = null;
+			nextConnectAttemptNanos = System.nanoTime() + CONNECT_BACKOFF_NANOS;
+		}
+		if (stale != null) {
+			try {
+				stale.close();
+			} catch (RuntimeException ignored) {
+				// 连接已经坏了，关闭失败不影响退避
+			}
+		}
 	}
 
 	private AsyncProxyManager<byte[]> proxyOrConnect() {

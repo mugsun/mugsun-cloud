@@ -183,6 +183,9 @@ public final class InnerPaths {
 	/** system 服务提供：按手机号查询最新认证账号快照（忽略租户过滤），给 auth 短信登录用 */
 	public static final String SYSTEM_AUTH_BY_PHONE = "/inner/system/auth-account/by-phone";
 
+	/** system 服务提供：按租户与手机号查询认证账号快照（忽略租户过滤），给 auth 带租户的短信登录用 */
+	public static final String SYSTEM_AUTH_BY_TENANT_PHONE = "/inner/system/auth-account/by-tenant-phone";
+
 	/** system 服务提供：按编号集合批量查询认证账号快照（忽略租户过滤），给 auth 在线会话列表用 */
 	public static final String SYSTEM_AUTH_BY_IDS = "/inner/system/auth-account/by-ids";
 

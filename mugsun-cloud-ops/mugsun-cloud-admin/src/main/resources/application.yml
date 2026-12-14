@@ -48,9 +48,18 @@ spring:
           message: "【Mugsun 监控中心】#{instance.registration.name}（#{instance.registration.serviceUrl}）的状态变成了 #{event.statusInfo.status}"
   security:
     user:
-      # 监控页面的登录账号。默认值是公开的，正式环境要改：用这两个环境变量，或者写进 Nacos 的 mugsun-admin.yaml
+      # 监控页面的登录账号。默认值是公开的：非 dev 环境没改掉（或没配）时 SecurityConfiguration 拒绝启动。
+      # 用这两个环境变量，或者写进 Nacos 的 mugsun-admin.yaml
       name: ${MUGSUN_MONITOR_USERNAME:mugsun}
       password: ${MUGSUN_MONITOR_PASSWORD:mugsun}
+
+mugsun:
+  cloud:
+    monitor:
+      # 直连各实例 /actuator 时带的令牌（请求头 X-Mugsun-Monitor-Token），实例侧 MonitorAccessFilter 校验。
+      # 编排里由 gen-secrets.sh 生成写进密钥文件；手工部署用 openssl rand -hex 32 生成，与各服务配同一个。
+      # 不配时直连的敏感监控接口对监控中心也是关的（只剩 health），配了不足 32 字符拒绝启动
+      token: ${MUGSUN_MONITOR_TOKEN:}
 
 ---
 # 分环境的 Nacos 配置：带着对应的 profile 启动时才读，盖过上面不分环境的两份

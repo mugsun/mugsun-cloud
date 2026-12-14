@@ -336,8 +336,11 @@ public class InnerClient {
 		if (traceId != null && TRACE_ID.matcher(traceId).matches()) {
 			headers.put(InnerProtocol.TRACE_HEADER, traceId);
 		}
-		// 不进签名。对方用它接上 W3C 链路；X-Trace-Id 仍按上面的规则单独带，两边可以不是同一个值
-		headers.put(W3cTraceContext.TRACEPARENT_HEADER, W3cTraceContext.childTraceparentFromMdc());
+		// 不进签名。对方用它接上 W3C 链路；编号收不成 32 位十六进制时不发，不另起一条
+		String traceparent = W3cTraceContext.childTraceparentFromMdc();
+		if (traceparent != null) {
+			headers.put(W3cTraceContext.TRACEPARENT_HEADER, traceparent);
+		}
 		// 灰度标记接着往后带。它不在签名里：对方只拿它决定再去调别的服务时找哪一组实例
 		if (lane != null) {
 			headers.put(Lanes.HEADER, lane);

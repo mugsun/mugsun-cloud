@@ -10,6 +10,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -73,5 +75,22 @@ class RedisReactiveRateLimiterTest {
 		StepVerifier.create(limiter.tryAcquireAsync(rule, "192.0.2.9"))
 			.assertNext(wait -> assertThat(wait).isGreaterThan(0L))
 			.verifyComplete();
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void connectionIsDroppedAfterCommandFailureSoNextRequestsSkipRedis() {
+		RateLimiter fallback = new RateLimiter(System::nanoTime);
+		AsyncProxyManager<byte[]> brokenProxy = mock(AsyncProxyManager.class);
+		when(brokenProxy.builder()).thenThrow(new RuntimeException("redis down"));
+
+		RedisReactiveRateLimiter limiter = new RedisReactiveRateLimiter(
+			"mugsun:gw:rl:", Duration.ofMillis(50), fallback, brokenProxy);
+		RateLimitRules.Rule rule = RateLimitRules.parse("2/60s", "default", "", "paths").defaultRule();
+
+		StepVerifier.create(limiter.tryAcquireAsync(rule, "192.0.2.11")).expectNext(0L).verifyComplete();
+		StepVerifier.create(limiter.tryAcquireAsync(rule, "192.0.2.11")).expectNext(0L).verifyComplete();
+
+		verify(brokenProxy, times(1)).builder();
 	}
 }

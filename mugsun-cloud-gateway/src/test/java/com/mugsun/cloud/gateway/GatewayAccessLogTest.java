@@ -50,7 +50,7 @@ class GatewayAccessLogTest extends GatewayTestBase {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {"order-20261121-0001", "0123456789012345678901234567890123456789012345678901234567890123"})
+	@ValueSource(strings = {"0123456789abcdef0123456789abcdef"})
 	void acceptableTraceIdFromClientIsKept(String traceId) {
 		HttpHeaders headers = get("/ping", traceId, 200);
 
@@ -59,7 +59,8 @@ class GatewayAccessLogTest extends GatewayTestBase {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {"has space", "a/b", "semi;colon", "under_score",
+	@ValueSource(strings = {"has space", "a/b", "semi;colon", "under_score", "order-20261121-0001",
+		"0123456789012345678901234567890123456789012345678901234567890123",
 		"0123456789012345678901234567890123456789012345678901234567890123x"})
 	void unacceptableTraceIdFromClientIsReplaced(String traceId) {
 		HttpHeaders headers = get("/ping", traceId, 200);
@@ -81,15 +82,15 @@ class GatewayAccessLogTest extends GatewayTestBase {
 
 	@Test
 	void traceIdInResponseIsTheGatewaysEvenIfBackendWritesItsOwn() {
-		HttpHeaders headers = get("/foreign/anything", "client-id-1", 200);
+		HttpHeaders headers = get("/foreign/anything", "00000000000000000000000000000e11", 200);
 
-		assertThat(headers.get(HEADER)).containsExactly("client-id-1");
+		assertThat(headers.get(HEADER)).containsExactly("00000000000000000000000000000e11");
 	}
 
 	@Test
 	void responsesProducedByGatewayCarryTraceId() {
 		assertThat(get("/dead/anything", null, 502).get(HEADER)).singleElement().asString().matches(GENERATED);
-		assertThat(get("/inner/message/send", "client-id-2", 404).get(HEADER)).containsExactly("client-id-2");
+		assertThat(get("/inner/message/send", "00000000000000000000000000000e12", 404).get(HEADER)).containsExactly("00000000000000000000000000000e12");
 
 		HttpHeaders preflight = client().method(HttpMethod.OPTIONS).uri(raw("/system/user"))
 			.header("Origin", "http://app.example.com")
@@ -120,12 +121,12 @@ class GatewayAccessLogTest extends GatewayTestBase {
 
 	@Test
 	void accessLineTellsWhereTheRequestWentWithoutTheQuery(CapturedOutput output) {
-		get("/system/user/list?token=secret-value-1&page=query-marker-1", "log-check-1", 200);
+		get("/system/user/list?token=secret-value-1&page=query-marker-1", "00000000000000000000000000000e21", 200);
 
-		assertThat(accessLine(output, "log-check-1"))
+		assertThat(accessLine(output, "00000000000000000000000000000e21"))
 			.contains(" INFO ")
 			.contains("ip=127.0.0.1 method=GET uri=/system/user/list status=200 ms=")
-			.contains(" route=backend to=127.0.0.1:" + backendPort() + " lane=- end=ok trace=log-check-1");
+			.contains(" route=backend to=127.0.0.1:" + backendPort() + " lane=- end=ok trace=00000000000000000000000000000e21");
 		// 日志写出去之前 token= 后面的值会被换成星号（LogSecretsMasking），只找令牌的值看不出查询串有没有被记下来，
 		// 所以另带一个参数：查询串要是被记了，它会原样出现
 		assertThat(output.getAll()).doesNotContain("secret-value-1").doesNotContain("query-marker-1");
@@ -150,17 +151,17 @@ class GatewayAccessLogTest extends GatewayTestBase {
 
 	@Test
 	void failedForwardIsWrittenAsWarning(CapturedOutput output) {
-		get("/dead/anything", "log-check-3", 502);
-		assertThat(accessLine(output, "log-check-3"))
+		get("/dead/anything", "00000000000000000000000000000e23", 502);
+		assertThat(accessLine(output, "00000000000000000000000000000e23"))
 			.contains(" WARN ")
 			.contains(" uri=/dead/anything status=502 ")
 			.contains(" route=dead to=127.0.0.1:")
 			.contains(" end=error ");
 		// 出错原因在另一行日志里，带着同一个编号
-		assertThat(output.getOut()).contains("请求编号 log-check-3");
+		assertThat(output.getOut()).contains("请求编号 00000000000000000000000000000e23");
 
-		get("/unregistered/anything", "log-check-4", 503);
-		assertThat(accessLine(output, "log-check-4"))
+		get("/unregistered/anything", "00000000000000000000000000000e24", 503);
+		assertThat(accessLine(output, "00000000000000000000000000000e24"))
 			.contains(" WARN ")
 			.contains(" status=503 ")
 			.contains(" route=unregistered to=- lane=- end=error ");
@@ -168,9 +169,9 @@ class GatewayAccessLogTest extends GatewayTestBase {
 
 	@Test
 	void requestRejectedByGatewayIsLoggedButNotAsWarning(CapturedOutput output) {
-		get("/inner/message/send", "log-check-5", 404);
+		get("/inner/message/send", "00000000000000000000000000000e25", 404);
 
-		assertThat(accessLine(output, "log-check-5"))
+		assertThat(accessLine(output, "00000000000000000000000000000e25"))
 			.contains(" INFO ")
 			.contains(" uri=/inner/message/send status=404 ")
 			.contains(" route=backend to=- lane=- end=ok ");
@@ -178,20 +179,20 @@ class GatewayAccessLogTest extends GatewayTestBase {
 
 	@Test
 	void ttfbOfStreamingResponseIsTheWaitForItsFirstChunk(CapturedOutput output) {
-		get("/slow-stream/chat", "log-check-8", 200);
+		get("/slow-stream/chat", "00000000000000000000000000000e28", 200);
 
-		Matcher ttfb = Pattern.compile(" ttfb=(\\d+) ").matcher(accessLine(output, "log-check-8"));
+		Matcher ttfb = Pattern.compile(" ttfb=(\\d+) ").matcher(accessLine(output, "00000000000000000000000000000e28"));
 		assertThat(ttfb.find()).isTrue();
 		assertThat(Long.parseLong(ttfb.group(1))).isGreaterThanOrEqualTo(SLOW_STREAM_DELAY.toMillis() - 50);
 	}
 
 	@Test
 	void successfulHealthChecksAreNotLogged(CapturedOutput output) {
-		get("/_gateway/health", "log-check-6", 200);
-		get("/ping", "log-check-7", 200);
+		get("/_gateway/health", "00000000000000000000000000000e26", 200);
+		get("/ping", "00000000000000000000000000000e27", 200);
 
-		accessLine(output, "log-check-7");
-		assertThat(output.getOut()).doesNotContain("trace=log-check-6");
+		accessLine(output, "00000000000000000000000000000e27");
+		assertThat(output.getOut()).doesNotContain("trace=00000000000000000000000000000e26");
 	}
 
 	private HttpHeaders get(String pathAndQuery, String traceId, int expectedStatus) {

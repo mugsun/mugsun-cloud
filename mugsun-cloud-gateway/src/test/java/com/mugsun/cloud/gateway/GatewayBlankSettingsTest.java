@@ -83,7 +83,7 @@ class GatewayBlankSettingsTest extends GatewayTestBase {
 	void nothingIsRestrictedOrLimitedAndEveryRequestIsLogged(CapturedOutput output) {
 		int requests = 50;
 		for (int i = 1; i <= requests; i++) {
-			client().get().uri(raw("/actuator/health")).header("X-Trace-Id", "blank-settings-" + i)
+			client().get().uri(raw("/actuator/health")).header("X-Trace-Id", String.format("%032d", i))
 				.exchange().expectStatus().isOk();
 		}
 
@@ -91,7 +91,7 @@ class GatewayBlankSettingsTest extends GatewayTestBase {
 		// 访问日志在响应写完之后才记，客户端可能先一步拿到响应，所以等一会儿
 		await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
 			assertThat(output.getOut().lines()
-				.filter(line -> line.contains(" ACCESS ") && line.endsWith("trace=blank-settings-" + requests)))
+				.filter(line -> line.contains(" ACCESS ") && line.endsWith("trace=" + String.format("%032d", requests))))
 				.singleElement().asString().contains(" uri=/actuator/health status=200 "));
 	}
 }

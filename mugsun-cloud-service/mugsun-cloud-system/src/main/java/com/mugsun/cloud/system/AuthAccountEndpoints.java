@@ -29,6 +29,10 @@ public class AuthAccountEndpoints {
 	public record PhoneRequest(String phone) {
 	}
 
+	/** 租户加手机号请求体 */
+	public record TenantPhoneRequest(String tenantId, String phone) {
+	}
+
 	/** 用户编号集合请求体 */
 	public record UserIdsRequest(List<Long> userIds) {
 	}
@@ -90,6 +94,12 @@ public class AuthAccountEndpoints {
 	public InnerEndpoint authByPhoneEndpoint(AuthAccountPort port, ObjectMapper mapper) {
 		return TypedInnerEndpoint.of(InnerPaths.SYSTEM_AUTH_BY_PHONE, PhoneRequest.class, mapper,
 			req -> port.findLatestByPhone(req.phone()));
+	}
+
+	@Bean
+	public InnerEndpoint authByTenantPhoneEndpoint(AuthAccountPort port, ObjectMapper mapper) {
+		return TypedInnerEndpoint.of(InnerPaths.SYSTEM_AUTH_BY_TENANT_PHONE, TenantPhoneRequest.class, mapper,
+			req -> port.findByTenantAndPhone(req.tenantId(), req.phone()));
 	}
 
 	@Bean
