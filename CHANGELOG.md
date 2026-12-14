@@ -315,6 +315,10 @@
 
 ### 修复
 
+- 无角色可达接口清单补登记节假日的 5 个只读工具接口（calendar/check/workdays/
+  add-workdays/preset-years）：纯公开日历事实与工作日推算、不含租户/用户数据，
+  管理页本身的查询/保存仍有权限码。整套冒烟扫尾在第二台/第三次单实例跑到此步才暴露清单漂移
+
 - 与单体版同一道冻结守卫（规划第 9 项）：根 pom enforcer 新增禁止引入 core 的
   mugsun-starter-xss 与 mugsun-starter-holidays（boot 侧已有自己的实现，两边都不启用）
 

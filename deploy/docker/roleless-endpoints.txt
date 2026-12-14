@@ -101,7 +101,7 @@ POST /system/form/submit-data/{formKey}
 GET /system/file/download/{id}
 GET /system/file/download-stream/{id}
 
-# ---- 页面都要用的公共数据：字典、帮助文档、更新日志，还有提意见 ----
+# ---- 页面都要用的公共数据：字典、帮助文档、更新日志、节假日日历工具（纯公开日历事实与工作日推算，不含租户/用户数据），还有提意见 ----
 GET /system/dict/dictionary
 GET /system/dict/detail
 GET /system/dict/tree
@@ -109,6 +109,11 @@ POST /system/dict/batch
 GET /system/dict-biz/dictionary
 GET /system/dict-biz/detail
 GET /system/dict-biz/tree
+GET /system/holiday/add-workdays
+GET /system/holiday/calendar
+GET /system/holiday/check
+GET /system/holiday/preset-years
+GET /system/holiday/workdays
 GET /system/help/catalog/tree
 GET /system/help/doc/page
 GET /system/help/doc/detail
