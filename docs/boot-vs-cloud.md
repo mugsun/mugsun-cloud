@@ -179,8 +179,8 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 - 一起用到的手写类：`ai.AiFlowApprovalEndpoint`（mugsun-cloud-ai）
 - 为什么另写：单体版里审批流的 AI 预审节点监听器直接调同进程里的 AI 应用执行器；微服务版里审批流在审批流服务，AI 应用在 ai 服务。
 - 做法：转给对方服务
-- 怎么保证一样：审批流服务把 AI 应用编号、实例租户、发起人、白名单筛选后的输入和超时上限发给 ai 服务的内部接口，那边执行的是单体版同一份 LocalAiFlowApprovalPort；ai 服务不在线或调用失败时返回失败结果，由监听器按节点配置的 onFailure 策略处理。
-- 测试：`RemoteAiFlowApprovalPortTest`、`AiFlowApprovalEndpointTest`
+- 怎么保证一样：审批流服务把 AI 应用编号、实例租户、发起人、白名单筛选后的输入和超时上限发给 ai 服务的内部接口，那边执行的是单体版同一份 LocalAiFlowApprovalPort；ai 服务不在线或调用失败时返回失败结果，由监听器按节点配置的 onFailure 策略处理。监听器类同步在 flow 的 src/boot，但启动类扫描排除整个 ai 包，靠 @Import 单独装配——漏了它引擎跳过节点、预审静默失效，AiApprovalListenerWiringTest 钉着。
+- 测试：`RemoteAiFlowApprovalPortTest`、`AiFlowApprovalEndpointTest`、`AiApprovalListenerWiringTest`
 
 ### 13. 业务服务异步投递操作审计日志
 
@@ -719,7 +719,7 @@ ai 服务的启动入口，和启动时的检查。
 
 ### mugsun-cloud-flow（1 个）
 
-审批流服务：流程定义和设计、发起、待办、办理、流转记录，手机端的待办。业务类是同步来的，手写的有启动入口、接收取待办内部调用的一端、拦 AI 预审节点的两个类。
+审批流服务：流程定义和设计、发起、待办、办理、流转记录，手机端的待办。业务类是同步来的，手写的有启动入口、接收取待办内部调用的一端、AI 预审的远程端口实现（监听器靠启动类 @Import 单独装配）。
 
 - `flow`
   - `FlowApplication`：审批流服务启动入口。

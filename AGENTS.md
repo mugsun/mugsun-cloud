@@ -121,8 +121,8 @@ mugsun 后端的微服务版。业务代码来自 [mugsun-boot](https://github.c
 - 可选模块的服务可以不部署。system 和登录服务用公共层 `com.mugsun.cloud.module` 包里的 `CloudGisModuleStatus`、`CloudTrackModuleStatus`、`CloudAiModuleStatus` 这样的类查注册中心，决定菜单显不显示、登录信息里这几个模块的开关怎么说；这个包不在默认扫描的范围里，代码里用到模块状态的服务要在启动类里写上扫描它（`ModuleStatusScanTest` 会查）；可选服务自己要在模块没装配上时拒绝启动，参考 `GisModuleRequired`、`TrackModuleRequired`、`AiModuleRequired`。
 - mugsun-boot 的可选模块里有些类要和 core 的代码在同一个进程里才起作用，拆成服务后要在用到它的那个服务里补上对应的东西。现有两处：
   - 删租户时清凭据的 `TenantCredentialPurger`。AI 模块的实现在 ai 服务里，system 用 `CloudAiSecretPurger` 顶上。各可选服务的 `TenantPurgerGuardTest` 会在 mugsun-boot 新增这类实现时失败，提醒在 system 里补上。
-  - 审批流的 AI 预审节点。它的监听器在 ai 服务里，而审批流在审批流服务（`mugsun-flow`）里跑，这种节点目前用不了，审批流服务用 `AiApprovalNodeGate` 拦下要走到它的操作。
-- 流程引擎只在审批流服务里执行，system 不带它。它只认一个全局监听器，审批流服务里是 `AiApprovalNodeGate`，它包着 mugsun-boot 的 `MugsunFlowListener`：先检查，再把通知原样转过去。要在全局监听器里加东西就加在它里面。引擎取全局监听器失败时不报错，所以启动时有检查：引擎拿到的不是它，审批流服务拒绝启动。
+  - 审批流的 AI 预审节点。监听器类同步在 flow 服务的 `src/boot` 里，但启动类扫描排除了整个 `com.mugsun.boot.ai..*`，靠 `@Import(AiApprovalNodeListener.class)` 单独装配；执行经 `RemoteAiFlowApprovalPort` 调 ai 服务的内部接口。漏掉这个 Import 不报错：引擎找不到监听器就跳过节点，预审等于没做——`AiApprovalListenerWiringTest` 钉着这条装配。
+- 流程引擎只在审批流服务里执行，system 不带它。它只认一个全局监听器，就是 mugsun-boot 的 `MugsunFlowListener`（同步在 flow 服务的 `src/boot` 里）。要在全局监听器里加东西，先在 mugsun-boot 改再同步。
 - 流程引擎的操作不在事务里。要拦一次流程操作，得在它写库之前拦；等任务建出来再抛异常，数据已经留在库里。这类改动只有单元测试不够，要起服务实际走一遍流程，再查库里留下了什么。
 - 每个服务都要有的防护放公共层。拆新服务时，逐个看留在 system 的过滤器、拦截器和配置类：新服务带了它们保护或配置的功能，就让新服务也带上。例子：带文件存储的服务会在自己的端口上开放 `/file/**`，所以校验签名的 `LocalFileAccessFilter` 在公共层。
 - 进不了公共层的类（它依赖的组件不是每个服务都带），用 `sync-rules.json` 的 `extras` 单独拷给需要的服务，不要在 `src/main` 里照着重写一份。例子：文件存储的配置类 `FileStorageTikaConfig` 单独拷给了 track。

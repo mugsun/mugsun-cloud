@@ -315,6 +315,13 @@
 
 ### 修复
 
+- 审批流 AI 预审节点在微服务版真正打通（此前远程端口已就位，但启动类排除 ai 包扫描、
+  监听器没装配，走到节点会被引擎静默跳过——预审失效且无提示）
+  - 启动类加 `@Import(AiApprovalNodeListener.class)` 窄口径装配，执行经
+    `RemoteAiFlowApprovalPort` 调 ai 服务内部接口；`AiApprovalListenerWiringTest` 钉住装配
+  - 部署文档第 15 节与 CLAUDE 中「用不了 + Gate 拦截」的旧口径一并改正（Gate 类已随
+    远程端口提交删除）
+
 - 监控中心 CSRF 正式开启（此前关闭）：SBA 4.x 页面脚本经 sba-settings.js 注入令牌、
   axios 从 XSRF-TOKEN cookie 回填头；WebFlux 默认延迟令牌喂不上页面，本仓用同一令牌仓
   生成/复用并暴露 `_csrf`，请求处理器换普通型（裸令牌比对）；仅 POST /mcp 豁免

@@ -874,62 +874,15 @@ WebSocket 连接都在 system 上。track 发告警时，站内信写进主库�
 
 写在 `config/application-local.yml` 里的 `local` 不起作用。
 
-## 15. 审批流里的 AI 预审节点用不了
+## 15. 审批流里的 AI 预审节点（经 ai 服务执行）
 
-单体版的流程设计里可以放 AI 预审节点：流程走到这一步时先由 AI 应用审一遍，再往下走。微服务版暂时不支持这种节点。
+单体版的流程设计里可以放 AI 预审节点：流程走到这一步时先由已发布 AI 应用审一遍，结论写回流程变量，再往下走。微服务版同样支持，执行路径是：
 
-原因：这种节点靠 AI 模块里的一个监听器执行。监听器在 ai 服务里，审批流在审批流服务里跑。流程引擎找不到监听器时不报错，直接跳过，这个节点就成了一条发起人自己能点通过的待办，预审等于没做。所以审批流服务把它拦下来：
-
-- 发起、通过、驳回、撤回，只要下一步会走到 AI 预审节点，操作被拒绝，库里什么都不写。
-- 单子已经停在 AI 预审节点上的，不能通过，可以驳回到前面的节点，也可以作废。单体版里这样的单子可以人工点通过，微服务版不行。
-- 作废不受影响。
-
-操作的人会看到下面两种提示之一，提示里写了该怎么办：
-
-- 「流程的下一步是 AI 预审节点，微服务版暂时不支持这种节点，这次操作没有生效……」
-- 「这一步是 AI 预审节点，微服务版暂时不支持这种节点，不能通过……」
-
-从单体版迁过来之前，先在单体版里处理：
-
-1. 用下面第一条语句找出带这种节点的流程，在流程设计里去掉这个节点，重新发布。
-2. 用第二条语句找出还在办的、流程里带这种节点的单子。重新发布只影响以后发起的单子，这些单子仍然按原来的版本走：
-   - `on_ai_node` 是 1 的正停在这种节点上，在单体版里办完或作废。
-   - 是 0 的还没停在上面。后面还要经过这种节点的，迁过来以后走到它的前一步会被拦住，要撤回或作废后重新发起。
-
-```sql
-select d.flow_code, d.flow_name, d.version, d.is_publish, n.node_name
-from flow_node n
-join flow_definition d on d.id = n.definition_id
-where n.listener_path like '%AiApprovalNodeListener%'
-  and coalesce(n.del_flag, '0') <> '1'
-  and coalesce(d.del_flag, '0') <> '1'
-order by d.flow_code, d.version;
-```
-
-```sql
-select i.business_id, t.instance_id, d.flow_code, d.version, t.node_name,
-       case when cur.listener_path like '%AiApprovalNodeListener%' then 1 else 0 end as on_ai_node
-from flow_task t
-join flow_instance i on i.id = t.instance_id
-join flow_definition d on d.id = t.definition_id
-join flow_node cur on cur.definition_id = t.definition_id and cur.node_code = t.node_code
-where t.definition_id in (
-        select definition_id from flow_node
-        where listener_path like '%AiApprovalNodeListener%' and coalesce(del_flag, '0') <> '1')
-  and coalesce(t.del_flag, '0') <> '1'
-order by t.instance_id;
-```
-
-第一条里 `is_publish` 是 1 表示当前发布的版本，9 表示已经被新版本取代、但还有单子在按它走，0 表示没有发布。
-
-其它要知道的：
-
-- 发布带这种节点的流程不会被拦，拦的是走到它的那一步。
-- 这种节点和票签、会签节点挨着时有一个缺口：一票定了结果（票签的票数提前够了，或者会签时有人驳回）、而下一步正好是这种节点时，操作被拦下，但其他还没表态的人的待办这时已经被引擎清掉了。单子留在最后操作的人手里，要作废后重新发起。
-- 实验开关 `mugsun.lab.seed-fronttest=true` 会让 ai 服务在启动时发布两个带这种节点的演示流程（`ai-preaudit` 和 `ai-foreach-preaudit`），它们在微服务版里发起不了。这个开关不要在生产环境打开。
-- 被拦下的操作在审批流服务的日志里有一条 WARN：`拦下一次要走到 AI 预审节点的操作`，或者 `拦下一次在 AI 预审节点上的办理`。
-- 日志里出现 ERROR `AI 预审节点的任务被建出来了，写库之前的拦截没有生效` 时，说明有操作绕过了上面的拦截，对应的单子要人工核对。
-- 审批流服务启动时会检查拦截有没有装到流程引擎上，没装上就拒绝启动。
+- 监听器类 `AiApprovalNodeListener` 同步在审批流服务的 `src/boot` 里，但该服务的启动类扫描排除了整个 `com.mugsun.boot.ai..*`，靠 `@Import` 单独装配（漏了不报错：引擎找不到监听器会跳过节点，预审等于没做，所以 `AiApprovalListenerWiringTest` 钉着这条装配）。
+- 监听器经 `RemoteAiFlowApprovalPort` 用内部接口请 ai 服务（`POST /inner/ai/flow/approval`）执行已发布的 AI 应用，超时按节点配置（硬顶 300 秒）。
+- ai 服务未部署、或调用失败/超时、或 AI 输出 `ai_pass=false` 时，监听器按节点配置的失败策略处置（默认退回上一步；另可配停留待人工或转办角色），不会静默放行。期望预审把关的流程不要给节点配「停留」策略后无人处理。
+- 单体版里停在 AI 预审节点上的在办单子迁过来后可以继续办：通过、驳回、作废与单体版一致（通过时若节点还没执行完，引擎会先同步跑完预审）。
+- 实验开关 `mugsun.lab.seed-fronttest=true` 让 ai 服务在启动时发布两个带这种节点的演示流程（`ai-preaudit`、`ai-foreach-preaudit`），在微服务版里同样可以发起（流程在审批流服务、执行在 ai 服务，两边都启动时才跑得通）。
 
 ## 16. 用 Docker Compose 起全套
 
