@@ -300,6 +300,8 @@
 
 ### 变更
 
+- 说明里不再把业务服务说成四个。进程清单以仓库里的服务表和
+  `smoke.sh` 的 `APP_SERVICES` 为准，分库说明指向文档站架构页
 - mugsun-core 改用 Maven Central 上的发布版 `0.3.0`，构建前不用再先安装
   - 构建镜像时不再从 GitHub 取 mugsun-core 的源码来编译
   - `./dev.sh` 去掉自动安装 mugsun-core 的一步，子命令 `core` 一并去掉

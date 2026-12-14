@@ -2,11 +2,11 @@
 
 [更新日志](./CHANGELOG.md) | [从 mugsun-boot 同步代码](./docs/sync-from-boot.md) | [部署注意事项](./docs/deployment.md) | [和单体版不一样的地方](./docs/boot-vs-cloud.md)
 
-mugsun 后端的微服务版。业务代码和单体版 [mugsun-boot](https://github.com/mugsun/mugsun-boot) 是同一份，这个仓库把它拆成几个服务，前面加一个网关。
+mugsun 后端的微服务版。业务代码和单体版 [mugsun-boot](https://github.com/mugsun/mugsun-boot) 是同一份。这个仓库把它拆成网关和多个服务。
 
-接口路径和返回格式与单体版相同，管理后台 [mugsun-pc](https://github.com/mugsun/mugsun-pc) 照原样连网关的 8080 端口。
+进程、库、调用和故障时的行为以文档站架构页为准：<https://docs.mugsun.com/guide/architecture>。下面的表是进程清单。不要沿用旧的「四个业务服务」。
 
-目前有四个业务服务：system 是单体版 `mugsun-boot-core` 的全部功能，gis、track、ai 分别是单体版的 GIS、埋点分析和 AI 模块。和单体版不一样的地方见[目前的限制](#目前的限制)。
+接口路径和返回格式与单体版相同。管理后台 [mugsun-pc](https://github.com/mugsun/mugsun-pc) 连网关的 8080 端口。
 
 ## 组成
 
@@ -29,7 +29,7 @@ mugsun 后端的微服务版。业务代码和单体版 [mugsun-boot](https://gi
 | `mugsun-cloud-common` | 无 | 各服务都带的公共层：登录态、租户、数据权限、缓存、数据源、服务之间的调用等 |
 | `mugsun-cloud-config` | 无 | 配置中心：启动时从 Nacos 读配置的组件，和读路由、灰度规则这类单份配置的公用代码。网关和公共层都依赖它 |
 
-服务注册和发现、配置中心都用 Nacos。数据库（PostgreSQL）和 Redis 的用法与单体版相同，主库和埋点库的库表也是同一套。
+服务注册和发现、配置中心都用 Nacos。默认是主库 `mugsun` 加埋点库 `mugsun_track`。分库要另叠编排文件，说明见上面的架构页。
 
 版本：JDK 21、Spring Boot 4.1.3、Spring Cloud 2025.1.5、Spring Cloud Alibaba 2025.1.0.0。
 
@@ -53,7 +53,7 @@ python3 scripts/sync_from_boot.py --check    # 只比较，有差异时退出码
 
 ## 用 Docker 起全套
 
-只需要 Docker（Compose v2.17 以上），不用装 JDK 和 Node。一条命令起 PostgreSQL、Redis、Nacos、网关、四个业务服务、从 system 里分出来的几个服务（日志、报表等）、监控中心和管理后台：
+只需要 Docker（Compose v2.17 以上），不用装 JDK 和 Node。一条命令起 PostgreSQL、Redis、Nacos、网关、下面表里的业务服务、监控中心和管理后台：
 
 ```bash
 git clone https://github.com/mugsun/mugsun-cloud.git && cd mugsun-cloud
