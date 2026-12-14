@@ -21,6 +21,9 @@
 
 ### 新增
 
+- 服务之间的内部调用带上 W3C `traceparent`（不进签名）：trace-id 沿用当前请求编号
+  （32 位十六进制，大写和连字符会先规范化），parent-id 是本服务当前 span。
+  编号对不上规范时另起一条，不把原值写进这个头。`X-Trace-Id` 仍按原规则单独带
 - 新增 `mugsun-cloud-user-api` 并实现公共层零 Mapper 零实体，补齐 `@Translate` 批量回显
   - 新增 `OrgDirectoryPort`（只读组织与用户目录）和 `AuthAccountPort`（认证账号读写）
     的远程实现与 `system` 内部端点，`system` 服务内本地实现自动让位、零回环

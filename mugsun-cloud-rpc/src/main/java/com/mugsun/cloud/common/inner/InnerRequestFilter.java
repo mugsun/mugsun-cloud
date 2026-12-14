@@ -295,7 +295,8 @@ public class InnerRequestFilter extends OncePerRequestFilter implements SmartIni
 		long started = System.nanoTime();
 		byte[] payload;
 		String outcome;
-		try {
+		String metricOutcome = "error";
+		try (W3cTraceContext.MdcScope ignored = W3cTraceContext.enterServer(request.getHeader(W3cTraceContext.TRACEPARENT_HEADER))) {
 			if (callerWait > 0) {
 				InnerDeadline.set(arrived + callerWait * 1_000_000L);
 			}
@@ -303,11 +304,13 @@ public class InnerRequestFilter extends OncePerRequestFilter implements SmartIni
 			Object data = InnerTenantScope.execute(tenant, () -> endpoint.handle(call));
 			payload = success(data);
 			outcome = "成功";
+			metricOutcome = "ok";
 		} catch (ServiceException e) {
 			// 这条消息调用方会原样带给用户，这里按调用方带来的语言翻译好：这句话的翻译在这个服务的翻译文件里，调用方那边不一定有。
 			// 调用方没带语言时是默认语言，原样返回。日志里记原文
 			payload = failure(InnerProtocol.CODE_BUSINESS, I18n.translate(e.getMessage() == null ? "操作失败" : e.getMessage()));
 			outcome = "业务失败：" + e.getMessage();
+			metricOutcome = "biz_error";
 		} catch (RuntimeException | JsonProcessingException e) {
 			if (InnerDeadline.passed()) {
 				// 多半是查询到点被取消了。调用方已经不等，这里留一行就够，不打堆栈
@@ -319,6 +322,7 @@ public class InnerRequestFilter extends OncePerRequestFilter implements SmartIni
 			refuse(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "error", "内部接口执行出错");
 			return;
 		} finally {
+			InnerMetrics.recordServer(caller, path, metricOutcome, System.nanoTime() - started);
 			LaneContext.clear();
 			InnerDeadline.clear();
 			gate.leave(tenant);

@@ -222,6 +222,36 @@ public class InnerClient {
 	 *                            和对方忙（{@code BUSY}）这两种，对方肯定没有执行
 	 */
 	public JsonNode call(String serviceId, String path, Object body, Duration readTimeout) {
+		long started = System.nanoTime();
+		String outcome = "ok";
+		try {
+			return callUnmetered(serviceId, path, body, readTimeout);
+		} catch (InnerCallException e) {
+			outcome = metricOutcome(e.kind());
+			throw e;
+		} catch (ServiceException e) {
+			outcome = "biz_error";
+			throw e;
+		} catch (RuntimeException e) {
+			outcome = "error";
+			throw e;
+		} finally {
+			InnerMetrics.recordClient(serviceId, path, outcome, System.nanoTime() - started);
+		}
+	}
+
+	private static String metricOutcome(Kind kind) {
+		return switch (kind) {
+			case NOT_CONFIGURED -> "not_configured";
+			case NO_INSTANCE -> "no_instance";
+			case REJECTED -> "rejected";
+			case BUSY -> "busy";
+			case BREAKER_OPEN -> "breaker_open";
+			case FAILED -> "error";
+		};
+	}
+
+	private JsonNode callUnmetered(String serviceId, String path, Object body, Duration readTimeout) {
 		if (!InnerProtocol.SERVICE_NAME.matcher(serviceId).matches() || !InnerProtocol.PATH.matcher(path).matches()) {
 			throw new IllegalArgumentException("服务名或内部接口路径不合规：" + serviceId + " " + path);
 		}
@@ -306,6 +336,8 @@ public class InnerClient {
 		if (traceId != null && TRACE_ID.matcher(traceId).matches()) {
 			headers.put(InnerProtocol.TRACE_HEADER, traceId);
 		}
+		// 不进签名。对方用它接上 W3C 链路；X-Trace-Id 仍按上面的规则单独带，两边可以不是同一个值
+		headers.put(W3cTraceContext.TRACEPARENT_HEADER, W3cTraceContext.childTraceparentFromMdc());
 		// 灰度标记接着往后带。它不在签名里：对方只拿它决定再去调别的服务时找哪一组实例
 		if (lane != null) {
 			headers.put(Lanes.HEADER, lane);

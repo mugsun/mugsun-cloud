@@ -123,7 +123,8 @@ class InnerClientTest {
 
 		assertThat(sent.get(0).headers().keySet()).containsExactlyInAnyOrder("Content-Type",
 			InnerProtocol.HEADER_CALLER, InnerProtocol.HEADER_TENANT, InnerProtocol.HEADER_TIMESTAMP,
-			InnerProtocol.HEADER_NONCE, InnerProtocol.HEADER_SIGNATURE, InnerProtocol.HEADER_WAIT);
+			InnerProtocol.HEADER_NONCE, InnerProtocol.HEADER_SIGNATURE, InnerProtocol.HEADER_WAIT,
+			W3cTraceContext.TRACEPARENT_HEADER);
 	}
 
 	/** 把「这边最多等多久」告诉对方，对方据此取消跑得太久的查询 */
@@ -200,6 +201,11 @@ class InnerClientTest {
 
 		assertThat(sent.get(0).headers().get("X-Trace-Id")).isEqualTo("abc-123");
 		assertThat(sent.get(1).headers()).doesNotContainKey("X-Trace-Id");
+		// 对不上 32 位十六进制的编号不写进 traceparent，但头本身每次都带
+		assertThat(W3cTraceContext.parse(sent.get(0).headers().get("traceparent"))).isNotNull();
+		assertThat(sent.get(0).headers().get("traceparent")).doesNotContain("abc-123");
+		assertThat(W3cTraceContext.parse(sent.get(1).headers().get("traceparent"))).isNotNull();
+		assertThat(sent.get(1).headers().get("traceparent")).doesNotContain("Injected");
 	}
 
 	/** 用户这次请求的语言带给对方：对方报业务失败时，消息用同一种语言写 */
