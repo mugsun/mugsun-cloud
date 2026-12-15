@@ -95,16 +95,37 @@ public class MonitorAccessFilter extends OncePerRequestFilter {
 		}
 	}
 
-	/** 直连时带的令牌对不对。没配令牌时恒为假；比较用常量时间比法，不让时序把令牌一个个猜出来 */
+	/**
+	 * 直连时带的令牌对不对。没配令牌时恒为假；比较用常量时间比法，不让时序把令牌一个个猜出来。
+	 * 除专用头外也认 {@code Authorization: Bearer <令牌>}：Prometheus 的抓取配置只能发 Bearer
+	 * （或 Basic），发不了自定义头——叠加编排的 Prometheus 靠这一路拿监控令牌直连抓取，
+	 * 与专用头是同一个令牌、同一道校验，不放宽任何别的面。
+	 */
 	boolean tokenMatches(HttpServletRequest request) {
 		if (monitorToken.length == 0) {
 			return false;
 		}
 		String given = request.getHeader(TOKEN_HEADER);
 		if (given == null) {
+			given = bearerToken(request.getHeader("Authorization"));
+		}
+		if (given == null) {
 			return false;
 		}
 		return MessageDigest.isEqual(monitorToken, given.getBytes(StandardCharsets.UTF_8));
+	}
+
+	/** 从 Authorization 头里取 Bearer 令牌（方案名大小写不敏感）；不是 Bearer 或格式不对返回 null */
+	static String bearerToken(String authorization) {
+		if (authorization == null) {
+			return null;
+		}
+		int space = authorization.indexOf(' ');
+		if (space <= 0 || !authorization.substring(0, space).equalsIgnoreCase("Bearer")) {
+			return null;
+		}
+		String token = authorization.substring(space + 1).strip();
+		return token.isEmpty() ? null : token;
 	}
 
 	@Override

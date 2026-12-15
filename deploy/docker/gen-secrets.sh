@@ -4,11 +4,12 @@
 #                                   管理员初始口令、服务之间调用的共享密钥、接入 Nacos 的账号
 #   /secrets/gateway/gateway.env    网关（uid 10001）：只有接入 Nacos 的账号
 #   /secrets/admin/admin.env        监控中心（uid 10001）：接入 Nacos 的账号 + 监控令牌
+#   /secrets/prometheus/monitor-token  Prometheus 抓取（root）：只有监控令牌纯文本（credentials_file 读）
 #   /secrets/postgres/db.env        PostgreSQL（uid 999）：只有数据库口令
 #   /secrets/redis/redis.conf       Redis（uid 999）：只有 requirepass
 #   /secrets/nacos/nacos.env        Nacos（root）：签发令牌用的密钥和服务端身份标识
 #   /secrets/nacos-admin/admin.env  只有初始化容器读（root）：Nacos 管理员口令，和上面那个接入账号的口令
-# 七个卷互相隔离，每个容器只挂自己要用的那一个（只读），一个容器被攻破也拿不到别的容器的密钥。
+# 八个卷互相隔离，每个容器只挂自己要用的那一个（只读），一个容器被攻破也拿不到别的容器的密钥。
 # 文件齐全时原样复用：重启、重建容器，口令和密钥都不变。
 # 清空重来只能用 docker compose down -v，连数据卷一起删：只删密钥卷、留着数据卷，新口令和库里的旧口令对不上。
 # 口令不打印到日志（日志可能被转发到集中日志）。查看：
@@ -23,7 +24,8 @@ REDIS=/secrets/redis/redis.conf
 NACOS=/secrets/nacos/nacos.env
 NACOS_ADMIN=/secrets/nacos-admin/admin.env
 ADMIN=/secrets/admin/admin.env
-ALL="${SERVICE} ${GATEWAY} ${PG} ${REDIS} ${NACOS} ${NACOS_ADMIN} ${ADMIN}"
+PROMETHEUS=/secrets/prometheus/monitor-token
+ALL="${SERVICE} ${GATEWAY} ${PG} ${REDIS} ${NACOS} ${NACOS_ADMIN} ${ADMIN} ${PROMETHEUS}"
 APP_UID=10001
 PG_UID=999
 REDIS_UID=999
@@ -84,6 +86,7 @@ if [ ! -s "${ADMIN}" ] && [ -s "${GATEWAY}" ]; then
 		sed -n '/^export MUGSUN_NACOS_/p' "${GATEWAY}"
 		printf 'export MUGSUN_MONITOR_TOKEN=%s\n' "${existing_token}"
 	} > "${ADMIN}.tmp"
+printf '%s\n' "${monitor_token}" > "${PROMETHEUS}.tmp"
 	chmod 600 "${ADMIN}.tmp"
 	chown "${APP_UID}:${APP_UID}" "${ADMIN}.tmp" "$(dirname "${ADMIN}")"
 	chmod 700 "$(dirname "${ADMIN}")"
@@ -97,6 +100,21 @@ if [ ! -s "${ADMIN}" ] && [ -s "${GATEWAY}" ]; then
 	echo ">> 已把监控令牌从网关密钥文件平移到监控中心自己的密钥文件"
 fi
 
+# Prometheus 令牌文件是后加的：老卷没有它时从 service.env 里已有的监控令牌平移一份，不换令牌。
+# 新生成时在下方写出（见 monitor_token 的写入处）。
+if [ ! -s "${PROMETHEUS}" ] && [ -s "${SERVICE}" ]; then
+	existing_token="$(sed -n 's/^export MUGSUN_MONITOR_TOKEN=//p' "${SERVICE}")"
+	if [ -n "${existing_token}" ]; then
+		mkdir -p "$(dirname "${PROMETHEUS}")"
+		printf '%s\n' "${existing_token}" > "${PROMETHEUS}.tmp"
+		chmod 600 "${PROMETHEUS}.tmp"
+		chown "${ROOT_UID}:${ROOT_UID}" "${PROMETHEUS}.tmp" "$(dirname "${PROMETHEUS}")"
+		chmod 700 "$(dirname "${PROMETHEUS}")"
+		mv "${PROMETHEUS}.tmp" "${PROMETHEUS}"
+		echo ">> 已把监控令牌平移到 Prometheus 抓取凭据文件"
+	fi
+fi
+
 have=0
 for f in ${ALL}; do
 	if [ -s "${f}" ]; then
@@ -104,7 +122,7 @@ for f in ${ALL}; do
 	fi
 done
 
-if [ "${have}" -eq 7 ]; then
+if [ "${have}" -eq 8 ]; then
 	if [ "${1:-}" = show ]; then
 		case "${2:-}" in
 			"") show_admin_password ;;
@@ -198,6 +216,7 @@ printf 'export MUGSUN_DB_PASSWORD=%s\n' "${db_pw}" > "${PG}.tmp"
 	echo "export MUGSUN_NACOS_PASSWORD=${nacos_service_pw}"
 	echo "export MUGSUN_MONITOR_TOKEN=${monitor_token}"
 } > "${ADMIN}.tmp"
+printf '%s\n' "${monitor_token}" > "${PROMETHEUS}.tmp"
 {
 	echo "export NACOS_AUTH_TOKEN=${nacos_token}"
 	echo "export NACOS_AUTH_IDENTITY_KEY=${nacos_id_key}"
@@ -222,6 +241,7 @@ own "${REDIS}" "${REDIS_UID}"
 own "${NACOS}" "${ROOT_UID}"
 own "${NACOS_ADMIN}" "${ROOT_UID}"
 own "${ADMIN}" "${APP_UID}"
+own "${PROMETHEUS}" "${ROOT_UID}"
 for f in ${ALL}; do
 	mv "${f}.tmp" "${f}"
 done

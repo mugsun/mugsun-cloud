@@ -86,6 +86,36 @@ class MonitorAccessFilterTest {
 		assertThat(response.getStatus()).isEqualTo(404);
 	}
 
+	/** Prometheus 抓取没有自定义头可用，只能发 Authorization: Bearer——同一个令牌走这条路一样进得去 */
+	@ParameterizedTest
+	@ValueSource(strings = {"/actuator/prometheus", "/actuator/env"})
+	void directCallWithBearerTokenSeesEndpoints(String path) throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+		request.addHeader("Authorization", "Bearer " + TOKEN);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		filter.doFilter(request, response, chain);
+
+		assertThat(reached).containsExactly("monitor");
+		assertThat(response.getStatus()).isEqualTo(200);
+	}
+
+	/** Bearer 方案名大小写不敏感（RFC 7235）；带错令牌的 Bearer 和没带一样进不去 */
+	@Test
+	void bearerSchemeIsCaseInsensitiveAndWrongBearerFindsNothing() throws Exception {
+		MockHttpServletRequest ok = new MockHttpServletRequest("GET", "/actuator/prometheus");
+		ok.addHeader("Authorization", "bearer " + TOKEN);
+		filter.doFilter(ok, new MockHttpServletResponse(), chain);
+		assertThat(reached).containsExactly("monitor");
+
+		reached.clear();
+		MockHttpServletRequest bad = new MockHttpServletRequest("GET", "/actuator/prometheus");
+		bad.addHeader("Authorization", "Bearer wrong-token-wrong-token-wrong-token-1234");
+		MockHttpServletResponse resp = new MockHttpServletResponse();
+		filter.doFilter(bad, resp, chain);
+		assertThat(reached).isEmpty();
+		assertThat(resp.getStatus()).isEqualTo(404);
+	}
+
 	/** 没配令牌时（手工部署漏配），直连的敏感接口全关；但 health 本身还要能探活，且不带身份所以看不到健康明细 */
 	@Test
 	void withoutAConfiguredTokenDirectSensitiveEndpointsStayClosedButHealthAnswers() throws Exception {

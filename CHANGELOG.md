@@ -315,6 +315,12 @@
 
 ### 修复
 
+- Prometheus 抓取恢复（分库冒烟在第二台实测揪出）：监控令牌过滤器此前只认专用头，
+  Prometheus 抓取配置只能发 Bearer，两边对不上、叠加编排里全部目标 DOWN。
+  过滤器兼容 Authorization: Bearer 同一令牌（常量时间比较不变）；gen-secrets 新增
+  prometheus 凭据文件（老卷从 service.env 自动平移同一令牌），observability 编排挂载后
+  以 Bearer 凭据文件抓取。双实例真yan证与全量冒烟在第二台复跑
+
 - 无角色可达接口清单补登记节假日的 5 个只读工具接口（calendar/check/workdays/
   add-workdays/preset-years）：纯公开日历事实与工作日推算、不含租户/用户数据，
   管理页本身的查询/保存仍有权限码。整套冒烟扫尾在第二台/第三次单实例跑到此步才暴露清单漂移

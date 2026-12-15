@@ -8,6 +8,8 @@ services:
     # 和主编排叠加时，项目目录是第一个 -f 的目录（deploy/docker），相对路径按那里解析，不是按本文件所在目录。
     volumes:
       - ../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      # 抓取各服务 /actuator/prometheus 的监控令牌（gen-secrets 从 service.env 平移生成，Bearer 凭据文件）
+      - secrets-prometheus:/secrets/prometheus:ro
       - prometheus-data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'

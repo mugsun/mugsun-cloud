@@ -87,6 +87,7 @@ services:
       - secrets-nacos:/secrets/nacos
       - secrets-nacos-admin:/secrets/nacos-admin
       - secrets-admin:/secrets/admin
+      - secrets-prometheus:/secrets/prometheus
 
   postgres:
     # PostGIS + pgvector 的多架构镜像，和单体版用的是同一个，由 mugsun-boot 的 docker/postgres/Dockerfile 构建。
@@ -578,6 +579,7 @@ volumes:
   secrets-nacos:
   secrets-nacos-admin:
   secrets-admin:
+  secrets-prometheus:
   pg-data:
   redis-data:
   nacos-data:
