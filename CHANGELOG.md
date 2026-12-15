@@ -315,6 +315,8 @@
 
 ### 修复
 
+- Prometheus 凭据文件属主修正：Prometheus 容器以 nobody(65534) 运行，凭据目录须归该用户，
+  否则 credentials_file 读不到、全部目标抓取失败（分库冒烟实测）；gen-secrets 对存量文件一并纠偏
 - Prometheus 抓取恢复（分库冒烟在第二台实测揪出）：监控令牌过滤器此前只认专用头，
   Prometheus 抓取配置只能发 Bearer，两边对不上、叠加编排里全部目标 DOWN。
   过滤器兼容 Authorization: Bearer 同一令牌（常量时间比较不变）；gen-secrets 新增

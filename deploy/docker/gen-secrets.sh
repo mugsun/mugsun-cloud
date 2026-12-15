@@ -27,6 +27,7 @@ ADMIN=/secrets/admin/admin.env
 PROMETHEUS=/secrets/prometheus/monitor-token
 ALL="${SERVICE} ${GATEWAY} ${PG} ${REDIS} ${NACOS} ${NACOS_ADMIN} ${ADMIN} ${PROMETHEUS}"
 APP_UID=10001
+PROM_UID=65534
 PG_UID=999
 REDIS_UID=999
 ROOT_UID=0
@@ -108,11 +109,18 @@ if [ ! -s "${PROMETHEUS}" ] && [ -s "${SERVICE}" ]; then
 		mkdir -p "$(dirname "${PROMETHEUS}")"
 		printf '%s\n' "${existing_token}" > "${PROMETHEUS}.tmp"
 		chmod 600 "${PROMETHEUS}.tmp"
-		chown "${ROOT_UID}:${ROOT_UID}" "${PROMETHEUS}.tmp" "$(dirname "${PROMETHEUS}")"
+		chown "${PROM_UID}:${PROM_UID}" "${PROMETHEUS}.tmp" "$(dirname "${PROMETHEUS}")"
 		chmod 700 "$(dirname "${PROMETHEUS}")"
 		mv "${PROMETHEUS}.tmp" "${PROMETHEUS}"
 		echo ">> 已把监控令牌平移到 Prometheus 抓取凭据文件"
 	fi
+fi
+
+# 存量纠偏：早期生成的凭据文件属主是 root，Prometheus 以 nobody(65534) 运行读不到，抓取全灭。
+# 文件已存在时只纠正属主（内容不动），与上面新建时保持同一个属主口径。
+if [ -s "${PROMETHEUS}" ]; then
+	chown "${PROM_UID}:${PROM_UID}" "${PROMETHEUS}" "$(dirname "${PROMETHEUS}")"
+	chmod 600 "${PROMETHEUS}" 700 "$(dirname "${PROMETHEUS}")"
 fi
 
 have=0
@@ -241,7 +249,7 @@ own "${REDIS}" "${REDIS_UID}"
 own "${NACOS}" "${ROOT_UID}"
 own "${NACOS_ADMIN}" "${ROOT_UID}"
 own "${ADMIN}" "${APP_UID}"
-own "${PROMETHEUS}" "${ROOT_UID}"
+own "${PROMETHEUS}" "${PROM_UID}"
 for f in ${ALL}; do
 	mv "${f}.tmp" "${f}"
 done
