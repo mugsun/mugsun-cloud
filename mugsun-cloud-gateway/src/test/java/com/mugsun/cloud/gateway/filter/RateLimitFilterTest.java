@@ -3,7 +3,7 @@ package com.mugsun.cloud.gateway.filter;
 import com.mugsun.cloud.gateway.error.GatewayRejectedException;
 import com.mugsun.cloud.gateway.props.GatewayGuardProperties;
 import com.mugsun.cloud.gateway.support.ClientViewResolver;
-import com.mugsun.cloud.gateway.support.TraceIds;
+import com.mugsun.core.trace.web.TraceWebFilter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.web.server.autoconfigure.ServerProperties;
@@ -286,7 +286,7 @@ class RateLimitFilterTest {
 		pass(filter, ALICE, "/system/auth/login", 2);
 
 		MockServerWebExchange exchange = exchange(ALICE, "/system/auth/login");
-		exchange.getAttributes().put(TraceIds.ATTRIBUTE, "trace-0001");
+		exchange.getAttributes().put(TraceWebFilter.ATTRIBUTE, "trace-0001");
 		assertThat(rejected(filter, exchange)).isTrue();
 		assertThat(rejected(filter, ALICE, "/system/auth/login")).isTrue();
 

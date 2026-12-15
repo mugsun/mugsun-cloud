@@ -12,8 +12,7 @@
       "tenant",
       "datascope",
       "security",
-      "config",
-      "cache"
+      "config"
     ],
     "commonClasses": [
       "datasource.JdbcUrlMasker",
@@ -34,13 +33,12 @@
       "log.OperLogProperties",
       "log.AuditField",
       "log.spi.**",
-      "monitor.TraceIdFilter",
-      "monitor.ActuatorAuthFilter",
       "monitor.ApiLogFilter",
       "monitor.AccessLogFilter",
       "monitor.AccessLogRetentionEnvironmentPostProcessor",
       "monitor.ErrorLogRecorder",
       "monitor.OperatorNameLookup",
+      "cache.CacheController",
       "demo.ConditionalOnNotDemo",
       "demo.DemoConstants",
       "demo.DemoReadOnlyFilter",
@@ -54,6 +52,7 @@
       "mail.spi.**",
       "oauth.spi.**",
       "websocket.RedisWsMessageSender",
+      "websocket.WsTicketService",
       "gen.AiModelService",
       "gen.GenAiDraftEnhancer",
       "gen.GenNaming",

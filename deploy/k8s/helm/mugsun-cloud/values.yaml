@@ -27,7 +27,10 @@ secrets:
   existingSecret: "mugsun-cloud-secrets"
 
 gatewayConfig:
-  trustedProxies: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+  # 默认留空：不采信任何前置代理传来的 X-Forwarded-For，只用直连来源地址。
+  # 经 ingress/LB 部署时，在这里填 ingress 实际网段的精确 CIDR（如 "10.1.0.0/16"，逗号分隔），
+  # 不要填 10.0.0.0/8、172.16.0.0/12、192.168.0.0/16 这类整段私网——私网内任意主机都能伪造 XFF 绕过按 IP 限流/名单。
+  trustedProxies: ""
   accessLog: "problems"
   slowMillis: "3000"
   rateLimit: "600/60s"
@@ -38,7 +41,8 @@ gatewayConfig:
   rateLimitRedisUri: ""
   rateLimitKeyPrefix: "mugsun:gw:rl:"
   rateLimitRedisTimeoutMillis: "200"
-  dynamicRoutes: "true"
+  # 动态路由默认关（与网关代码缺省一致）；确需经 Nacos 动态下发路由时才改 "true"
+  dynamicRoutes: "false"
   lanes: "false"
   apiDocs: "false"
 

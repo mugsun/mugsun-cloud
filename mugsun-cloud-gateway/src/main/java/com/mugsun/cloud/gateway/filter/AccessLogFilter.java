@@ -5,7 +5,7 @@ import com.mugsun.cloud.gateway.lane.LaneNames;
 import com.mugsun.cloud.gateway.props.GatewayGuardProperties;
 import com.mugsun.cloud.gateway.props.GatewayGuardProperties.AccessLogMode;
 import com.mugsun.cloud.gateway.support.ClientViewResolver;
-import com.mugsun.cloud.gateway.support.TraceIds;
+import com.mugsun.core.trace.web.TraceWebFilter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,7 +44,7 @@ import java.util.concurrent.atomic.AtomicLong;
  *   <li>{@code lane}：灰度标记。{@code -} 没有标记，转给的是正式实例；{@code canary} 转给了这个标记的灰度实例；
  *       {@code canary>base} 带着标记，但转给的是正式实例（这个服务没有这个标记的实例，或者灰度实例没连上换过来的）</li>
  *   <li>{@code end}：{@code ok} 正常结束，{@code error} 转发出错，{@code closed} 客户端先断开了</li>
- *   <li>{@code trace}：请求编号，和服务日志里的是同一个，见 {@link TraceIdFilter}</li>
+ *   <li>{@code trace}：请求编号，和服务日志里的是同一个，见 {@link TraceWebFilter}（starter-trace 的 webflux 子装配）</li>
  * </ul>
  *
  * <p>5xx、转发出错、慢请求按警告级别记，其余按信息级别记。慢不慢看 {@code ttfb}，不看 {@code ms}：
@@ -57,7 +57,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public class AccessLogFilter implements WebFilter, Ordered {
 
 	/** 紧跟在定请求编号之后，包住后面所有的处理 */
-	public static final int ORDER = TraceIdFilter.ORDER + 1;
+	public static final int ORDER = TraceWebFilter.ORDER + 1;
 
 	/** 客户端没等到回应就断开了 */
 	static final int CLIENT_CLOSED = 499;
@@ -139,7 +139,7 @@ public class AccessLogFilter implements WebFilter, Ordered {
 				return;
 			}
 			String line = line(clientViewResolver.resolve(request).clientIp(), request.getMethod().name(), path, status,
-				total, ttfb, routeOf(exchange), targetOf(exchange), laneOf(exchange), end, TraceIds.of(exchange));
+				total, ttfb, routeOf(exchange), targetOf(exchange), laneOf(exchange), end, TraceWebFilter.traceIdOf(exchange));
 			if (warn) {
 				ACCESS.warn(line);
 			} else {

@@ -305,11 +305,11 @@
   "differs": [
     {
       "title": "监控接口谁能访问",
-      "boot_side": "只开放健康检查、基本信息、指标这几个监控接口，哪些要登录、要什么权限由 `ActuatorAuthFilter` 判断。",
-      "cloud_side": "监控接口全部打开。内网里直接连服务端口的（监控中心）不用登录、全部能看；经网关来的和单体版一样，还是那几个接口，仍然由 `ActuatorAuthFilter` 判断。",
-      "why": "监控中心要直接读每个实例的内存、线程、日志级别。照的是 BladeX 的做法。",
+      "boot_side": "只开放健康检查、基本信息、指标这几个监控接口，哪些要登录、要什么权限由两边共用的 core `ActuatorAuthFilter`（starter-observability）判断。",
+      "cloud_side": "监控接口全部打开。内网里直接连服务端口的（监控中心）不用登录、全部能看；经网关来的和单体版一样，还是那几个接口，仍然由同一个 core `ActuatorAuthFilter` 判断。",
+      "why": "监控中心要直接读每个实例的内存、线程、日志级别。照的是 BladeX 的做法。门控过滤器已抽到 core 的 starter-observability，两边不再各有一份同步拷贝，boot 侧没有对应的同步类，这条只记云侧的 MonitorAccess 包装。",
       "cloud": ["com.mugsun.cloud.common.monitor.MonitorAccessFilter", "com.mugsun.cloud.common.monitor.MonitorAccessConfiguration"],
-      "boot": ["com.mugsun.boot.monitor.ActuatorAuthFilter"],
+      "boot": [],
       "tests": ["MonitorAccessFilterTest"]
     }
   ],

@@ -1,7 +1,7 @@
 package com.mugsun.cloud.gateway.error;
 
 import com.mugsun.cloud.gateway.support.ResultWriter;
-import com.mugsun.cloud.gateway.support.TraceIds;
+import com.mugsun.core.trace.web.TraceWebFilter;
 import io.netty.channel.ConnectTimeoutException;
 import io.netty.handler.timeout.ReadTimeoutException;
 import org.slf4j.Logger;
@@ -52,10 +52,10 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
 		String path = exchange.getRequest().getURI().getRawPath();
 		if (status.value() == HttpStatus.INTERNAL_SERVER_ERROR.value()) {
 			log.error("网关处理请求出错：{} {}，请求编号 {}", exchange.getRequest().getMethod(), path,
-				TraceIds.of(exchange), ex);
+				TraceWebFilter.traceIdOf(exchange), ex);
 		} else if (status.is5xxServerError()) {
 			log.warn("转发失败，返回 {}：{} {}，原因：{}，请求编号 {}", status.value(), exchange.getRequest().getMethod(),
-				path, ex.toString(), TraceIds.of(exchange));
+				path, ex.toString(), TraceWebFilter.traceIdOf(exchange));
 		}
 		if (ex instanceof ErrorResponse errorResponse) {
 			exchange.getResponse().getHeaders().putAll(errorResponse.getHeaders());

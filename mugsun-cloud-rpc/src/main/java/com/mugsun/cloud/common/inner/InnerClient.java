@@ -12,6 +12,8 @@ import com.mugsun.cloud.common.lane.InstanceLane;
 import com.mugsun.cloud.common.lane.LaneContext;
 import com.mugsun.cloud.common.lane.Lanes;
 import com.mugsun.core.tool.exception.ServiceException;
+import com.mugsun.core.trace.TraceSegment;
+import com.mugsun.core.trace.W3cTraceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -337,8 +339,9 @@ public class InnerClient {
 		if (traceId != null && TRACE_ID.matcher(traceId).matches()) {
 			headers.put(InnerProtocol.TRACE_HEADER, traceId);
 		}
-		// 不进签名。对方用它接上 W3C 链路；编号收不成 32 位十六进制时不发，不另起一条
-		String traceparent = W3cTraceContext.childTraceparentFromMdc();
+		// 不进签名。对方用它接上 W3C 链路；编号收不成 32 位十六进制时不发，不另起一条。
+		// flags 跟随 MDC 里的 traceFlags（上游采样标志），不再写死 01；无标志时 core 段默认按已采样
+		String traceparent = TraceSegment.childTraceparentFromMdc();
 		if (traceparent != null) {
 			headers.put(W3cTraceContext.TRACEPARENT_HEADER, traceparent);
 		}

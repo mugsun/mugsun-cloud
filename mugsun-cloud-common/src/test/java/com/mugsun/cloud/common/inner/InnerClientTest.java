@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mugsun.boot.tenant.TenantContext;
 import com.mugsun.cloud.common.inner.InnerCallException.Kind;
 import com.mugsun.core.tool.exception.ServiceException;
+import com.mugsun.core.trace.W3cTraceContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -202,7 +203,7 @@ class InnerClientTest {
 
 		assertThat(sent.get(0).headers().get("X-Trace-Id")).isEqualTo("abc-123");
 		assertThat(sent.get(1).headers()).doesNotContainKey("X-Trace-Id");
-		// traceparent 只在日志编号本身是 32 位十六进制（经 TraceIdFilter 规范化后恒如此）时沿用它发出；
+		// traceparent 只在日志编号本身是 32 位十六进制（经入站 TraceServletFilter 规范化后恒如此）时沿用它发出；
 		// 对不上规范时不发这个头、也不另起一条链路（X-Trace-Id 的旧口径仍照上转发）
 		assertThat(sent.get(0).headers()).doesNotContainKey("traceparent");
 		assertThat(sent.get(1).headers()).doesNotContainKey("traceparent");

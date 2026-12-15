@@ -22,6 +22,14 @@
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 		</dependency>
+		<!-- 接口文档信息/分组/门控已抽到 core 的 starter-doc（替代原 boot.config.OpenApiDocConfig 同步拷贝）；
+		     父 pom 导入的还是 0.3.0 已发布 BOM、不含新 starter，故此处显式写 0.4.0-SNAPSHOT，
+		     0.4.0 正式发布后应改回由 BOM 托管（去掉版本号）并同步升级父 pom 的 mugsun.version -->
+		<dependency>
+			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-starter-doc</artifactId>
+			<version>0.4.0-SNAPSHOT</version>
+		</dependency>
 		<dependency>
 			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-starter-mybatis</artifactId>
@@ -34,9 +42,23 @@
 			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-starter-i18n</artifactId>
 		</dependency>
+		<!-- Excel 读写已抽到 core 的 starter-excel（ImportFiles 同步副本改引 com.mugsun.core.excel.ExcelUtil）；
+		     版本显式 0.4.0-SNAPSHOT 的原因见 starter-doc 处 -->
+		<dependency>
+			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-starter-excel</artifactId>
+			<version>0.4.0-SNAPSHOT</version>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<!-- Actuator 端点门控已抽到 core 的 starter-observability（替代原 boot.monitor.ActuatorAuthFilter 同步拷贝）；
+		     显式 0.4.0-SNAPSHOT 的原因见上面的 starter-doc。下面的 prometheus 直引必须保留（starter 里是 optional） -->
+		<dependency>
+			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-starter-observability</artifactId>
+			<version>0.4.0-SNAPSHOT</version>
 		</dependency>
 		<dependency>
 			<groupId>io.micrometer</groupId>
@@ -50,6 +72,13 @@
 			<groupId>org.springframework.security</groupId>
 			<artifactId>spring-security-crypto</artifactId>
 		</dependency>
+		<!-- JetCache 编解码/URI 合成/开发兜底已抽到 core 的 starter-cache（与 boot-core 同步替换）；
+		     这里原两条 jetcache 直引先保留（同版本、无害），版本显式 0.4.0-SNAPSHOT 的原因见 starter-doc 处 -->
+		<dependency>
+			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-starter-cache</artifactId>
+			<version>0.4.0-SNAPSHOT</version>
+		</dependency>
 		<dependency>
 			<groupId>com.alicp.jetcache</groupId>
 			<artifactId>jetcache-autoconfigure</artifactId>
@@ -57,6 +86,13 @@
 		<dependency>
 			<groupId>com.alicp.jetcache</groupId>
 			<artifactId>jetcache-starter-redis-lettuce</artifactId>
+		</dependency>
+		<!-- 链路追踪已抽到 core 的 starter-trace（替代原 boot.monitor.TraceIdFilter 同步拷贝，servlet 子装配自动注册）；
+		     版本显式 0.4.0-SNAPSHOT 的原因见 starter-doc 处 -->
+		<dependency>
+			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-starter-trace</artifactId>
+			<version>0.4.0-SNAPSHOT</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

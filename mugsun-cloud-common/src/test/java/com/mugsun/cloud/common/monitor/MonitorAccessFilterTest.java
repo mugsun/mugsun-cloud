@@ -1,6 +1,6 @@
 package com.mugsun.cloud.common.monitor;
 
-import com.mugsun.boot.monitor.ActuatorAuthFilter;
+import com.mugsun.core.observability.web.ActuatorAuthFilter;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
@@ -208,7 +208,7 @@ class MonitorAccessFilterTest {
 		assertThat(askedLoginGate).isEmpty();
 	}
 
-	/** 同步来的过滤器改了排序号时，这里要跟着改：排到登录态准备好之前，经网关来的请求会全部被当成没登录 */
+	/** core 的过滤器改了排序号时，这里要跟着改：排到登录态准备好之前，经网关来的请求会全部被当成没登录 */
 	@Test
 	void sameOrderAsTheFilterItStandsInFor() {
 		Order order = AnnotationUtils.findAnnotation(ActuatorAuthFilter.class, Order.class);

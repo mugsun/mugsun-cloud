@@ -1,6 +1,6 @@
 package com.mugsun.cloud.gateway;
 
-import com.mugsun.cloud.gateway.support.TraceIds;
+import com.mugsun.core.trace.W3cTraceContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
@@ -41,10 +41,10 @@ class TraceparentTest extends GatewayTestBase {
 
 	@Test
 	void rejectsMalformedOrAllZeroTraceparent() {
-		assertThat(TraceIds.extractTraceparent("00-00000000000000000000000000000000-00f067aa0ba902b7-01")).isNull();
-		assertThat(TraceIds.extractTraceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-0000000000000000-01")).isNull();
-		assertThat(TraceIds.extractTraceparent("ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")).isNull();
-		assertThat(TraceIds.extractTraceparent("00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01")).isNull();
-		assertThat(TraceIds.extractTraceparent("not-a-traceparent")).isNull();
+		assertThat(W3cTraceContext.extractTraceId("00-00000000000000000000000000000000-00f067aa0ba902b7-01")).isNull();
+		assertThat(W3cTraceContext.extractTraceId("00-4bf92f3577b34da6a3ce929d0e0e4736-0000000000000000-01")).isNull();
+		assertThat(W3cTraceContext.extractTraceId("ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")).isNull();
+		assertThat(W3cTraceContext.extractTraceId("00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01")).isNull();
+		assertThat(W3cTraceContext.extractTraceId("not-a-traceparent")).isNull();
 	}
 }

@@ -8,12 +8,15 @@ import com.mugsun.cloud.common.lane.LaneContext;
 import com.mugsun.cloud.common.lane.Lanes;
 import com.mugsun.core.i18n.message.I18n;
 import com.mugsun.core.tool.exception.ServiceException;
+import com.mugsun.core.trace.MdcScope;
+import com.mugsun.core.trace.W3cTraceContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -189,6 +192,30 @@ public class InnerRequestFilter extends OncePerRequestFilter implements SmartIni
 		return path.equals(PREFIX) || path.startsWith(PREFIX + "/");
 	}
 
+	/**
+	 * 服务端进入内部接口时把上游链路写进 MDC，返回的作用域关闭时恢复原值（core 的四键快照）。
+	 * <p>与原 rpc 版 {@code enterServer} 的关键语义一致：MDC 里已有 traceId（servlet 栈的
+	 * {@code TraceServletFilter} 已先定号）时<b>不覆盖</b>，只补上游父 span 与本段 span；
+	 * 没有上游 traceparent 时也给本段一个 span-id。新增的是把上游采样标志写进 {@code traceFlags}，
+	 * 出站派生 traceparent 时跟着它走（不再写死 {@code 01}）。
+	 */
+	private static MdcScope enterTraceServer(String traceparentHeader) {
+		MdcScope scope = MdcScope.snapshot();
+		String prevTrace = MDC.get(W3cTraceContext.MDC_TRACE_ID);
+		W3cTraceContext.Parsed parsed = W3cTraceContext.parse(traceparentHeader);
+		if (parsed != null) {
+			if (prevTrace == null || prevTrace.isBlank()) {
+				MDC.put(W3cTraceContext.MDC_TRACE_ID, parsed.traceId());
+			}
+			MDC.put(W3cTraceContext.MDC_PARENT_SPAN_ID, parsed.spanId());
+			MDC.put(W3cTraceContext.MDC_SPAN_ID, W3cTraceContext.newSpanId());
+			MDC.put(W3cTraceContext.MDC_TRACE_FLAGS, parsed.flags());
+		} else if (MDC.get(W3cTraceContext.MDC_SPAN_ID) == null) {
+			MDC.put(W3cTraceContext.MDC_SPAN_ID, W3cTraceContext.newSpanId());
+		}
+		return scope;
+	}
+
 	private void serve(HttpServletRequest request, HttpServletResponse response, String path) throws IOException {
 		long arrived = System.nanoTime();
 		if (!properties.configured()) {
@@ -296,7 +323,7 @@ public class InnerRequestFilter extends OncePerRequestFilter implements SmartIni
 		byte[] payload;
 		String outcome;
 		String metricOutcome = "error";
-		try (W3cTraceContext.MdcScope ignored = W3cTraceContext.enterServer(request.getHeader(W3cTraceContext.TRACEPARENT_HEADER))) {
+		try (MdcScope ignored = enterTraceServer(request.getHeader(W3cTraceContext.TRACEPARENT_HEADER))) {
 			if (callerWait > 0) {
 				InnerDeadline.set(arrived + callerWait * 1_000_000L);
 			}

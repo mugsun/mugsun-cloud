@@ -1,6 +1,6 @@
 package com.mugsun.cloud.common.monitor;
 
-import com.mugsun.boot.monitor.ActuatorAuthFilter;
+import com.mugsun.core.observability.web.ActuatorAuthFilter;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -22,7 +22,7 @@ import java.util.Set;
  * 决定 {@code /actuator} 下面的监控接口谁能访问。
  *
  * <p><b>经网关来的</b>只开放原来就有的那几个（{@link #THROUGH_GATEWAY}），其中哪些要登录、要什么权限，
- * 仍然由同步来的 {@link ActuatorAuthFilter} 判断，管理后台的监控页照旧能用；其余的按没有这个接口处理。
+ * 仍然由 core 的 {@link ActuatorAuthFilter}（starter-observability）判断，管理后台的监控页照旧能用；其余的按没有这个接口处理。
  * BladeX 的网关把 {@code /actuator} 整个拦掉；这里多留这几个，是因为管理后台的监控页在用。
  *
  * <p><b>直接连上来的</b>（监控中心 {@code mugsun-cloud-admin} 从 Nacos 拿到实例地址后直连）必须带

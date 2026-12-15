@@ -13,9 +13,9 @@
 | 一 | 同一件事，两边各有一个实现 | 37 处 |
 | 二 | 业务上两边做法不同 | 1 处 |
 | 三 | 单体版有、这边不带的类 | 1 个 |
-| 四 | 只有微服务版才有的类 | 138 个 |
+| 四 | 只有微服务版才有的类 | 136 个 |
 
-微服务版手写的类一共 203 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
+微服务版手写的类一共 201 个，每一个都在这一页的某一节里。类名的写法：单体版的类省略开头的 `com.mugsun.boot.`，微服务版手写的类省略 `com.mugsun.cloud.`。
 
 ## 这一页怎么保持是对的
 
@@ -463,11 +463,10 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 
 ### 1. 监控接口谁能访问
 
-- 单体版：只开放健康检查、基本信息、指标这几个监控接口，哪些要登录、要什么权限由 `ActuatorAuthFilter` 判断。
-- 微服务版：监控接口全部打开。内网里直接连服务端口的（监控中心）不用登录、全部能看；经网关来的和单体版一样，还是那几个接口，仍然由 `ActuatorAuthFilter` 判断。
-- 为什么不一样：监控中心要直接读每个实例的内存、线程、日志级别。照的是 BladeX 的做法。
+- 单体版：只开放健康检查、基本信息、指标这几个监控接口，哪些要登录、要什么权限由两边共用的 core `ActuatorAuthFilter`（starter-observability）判断。
+- 微服务版：监控接口全部打开。内网里直接连服务端口的（监控中心）不用登录、全部能看；经网关来的和单体版一样，还是那几个接口，仍然由同一个 core `ActuatorAuthFilter` 判断。
+- 为什么不一样：监控中心要直接读每个实例的内存、线程、日志级别。照的是 BladeX 的做法。门控过滤器已抽到 core 的 starter-observability，两边不再各有一份同步拷贝，boot 侧没有对应的同步类，这条只记云侧的 MonitorAccess 包装。
 - 微服务版的类：`common.monitor.MonitorAccessFilter`（mugsun-cloud-common）、`common.monitor.MonitorAccessConfiguration`（mugsun-cloud-common）
-- 单体版相关的类：`monitor.ActuatorAuthFilter`（同步在 mugsun-cloud-common）
 - 测试：`MonitorAccessFilterTest`
 
 ## 三、单体版有、这边不带的类（1 个）
@@ -478,7 +477,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
 
 另外有两样也不同步：单体版的打包模块 `mugsun-boot-server`（只有 pom 和测试），和各模块的测试代码。业务测试在 mugsun-boot 里跑。
 
-## 四、只有微服务版才有的类（138 个）
+## 四、只有微服务版才有的类（136 个）
 
 单体版是一个进程，用不着这些。每个类后面的话是它类注释的第一句。
 
@@ -496,7 +495,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `LogSecretsMasking`：把 `LogSecrets` 接到日志的出口上：给每个写日志的出口（控制台、日志文件）的格式外面包一层 `MaskedLayout`。
   - `MaskedLayout`：包在原来的格式外面：一行日志照原样排好以后，整行过一遍 `LogSecrets.mask` 再交出去。
 
-### mugsun-cloud-rpc（28 个）
+### mugsun-cloud-rpc（27 个）
 
 零数据库依赖的内部通信内核：HMAC 双向验签、双密钥滚动轮换、调用方白名单、防重放、租户级熔断与公平队列、全链路灰度与声明式 @InnerExchange 代理。
 
@@ -517,7 +516,6 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `InnerRequestFilter`：`/inner` 下的请求全部由这个过滤器处理：验签通过就调用对应的 `InnerEndpoint`，不通过就拒绝，不再往后传。
   - `InnerTenantScope`：内部调用的租户上下文桥接点：让 `mugsun-cloud-rpc` 无需依赖业务公共层的租户实现，运行时通过 `ServiceLoader` 自动接入业务租户上下文，未接入时退回本类自带的线程局部租户上下文。
   - `ServiceNames`：可选服务在注册中心里的名字，发起内部调用时用。
-  - `W3cTraceContext`：W3C Trace Context（`traceparent: 00---`）跨服务链路传播工具：解析/生成标准 32 位 trace-id 与 16 位子 span-id，并在服务间 `/inner` 调用两端自动维护 SLF4J MDC，与 OpenTelemetry / Jaeger / Tempo / 网关 `TraceIdFilter` 无缝对齐。
 - `common.lane`
   - `InstanceLane`：这个实例自己的灰度标记（`mugsun.cloud.lane`，环境变量 `MUGSUN_LANE`）。
   - `LaneContext`：当前这次请求的灰度标记。
@@ -532,7 +530,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `MugsunCloudRpcAutoConfiguration`：内部通信内核自动配置：当容器存在 `InnerClient` 时自动注册 `InnerExchangeFactory`。
   - `TypedInnerEndpoint`：强类型内部接口适配器：把 `InnerCall` 的 `JsonNode` 请求体自动反序列化为强类型请求对象（如 Java `record`），让被调服务端写一个 `InnerEndpoint` 只需数行代码，告别手工拆字段。
 
-### mugsun-cloud-common（23 个）
+### mugsun-cloud-common（24 个）
 
 各服务都带的公共层里手写的部分：查询超时拦截、机器号、几个实例之间同步内存里的状态、启动和停止的顺序、业务租户上下文桥接。
 
@@ -547,6 +545,8 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `MachineNumberIdGenerators`：把机器号交给生成主键的三处。
   - `MachineNumberStore`：机器号登记在哪儿。
   - `RedisMachineNumberStore`：机器号登记在 Redis 里：一个号一个键，值是领它的实例，带过期时间。
+- `common.monitor`
+  - `TraceFilterConfiguration`：把 core starter-trace 的 `TraceServletFilter` 明确排到 `-200`（与原同步来的 boot 版 TraceIdFilter 同一位）。
 - `common.shutdown`
   - `DeregisterBeforeStop`：停止时先从注册中心注销，照常处理请求一段时间，然后才开始停。
 - `common.startup`
@@ -567,7 +567,7 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `TranslateResponseBodyAdvice`：响应体自动批量回显切面：仅拦截返回 `R` 的控制器响应，委托 `BatchTranslator` 一次性批量填充带有 `Translate` 注解的展示字段；未标注注解的对象走 O(1) 缓存快路径零开销跳过。
   - `TranslateType`：声明式字段回显的翻译维度。
 
-### mugsun-cloud-gateway（43 个）
+### mugsun-cloud-gateway（41 个）
 
 网关：所有请求的入口。转发、限流、黑白名单、灰度发布、动态路由、访问日志都在这里。
 
@@ -589,7 +589,6 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `LaneHeaderFilter`：把这次请求的灰度标记交给后面的服务（普通请求和 WebSocket 握手都经过这里）：请求头 `X-Mugsun-Lane`。
   - `NextInstanceOnConnectFailureFilter`：连不上选中的服务实例时，换一个实例再转发一次。
   - `RateLimitFilter`：限流：按客户端地址数请求，超过限额的不转发，返回 429，响应头 `Retry-After` 写明过几秒再试。
-  - `TraceIdFilter`：给每个请求定一个编号，放在 `X-Trace-Id` 请求头里传给后面的服务，并保证响应头里也有它。
 - `gateway.lane`
   - `InvalidLaneRulesException`：一份灰度规则不合格。
   - `LaneConfiguration`：灰度发布在网关里的装配。
@@ -622,7 +621,6 @@ python3 scripts/boot_cloud_diff.py --check   # 只检查，推送前要通过
   - `PathPrefixes`：一组路径前缀，用来判断一个请求路径是不是落在其中某个前缀下面。
   - `RequestPaths`：一次请求涉及的所有路径：客户端发来的、路由改写之前的、改写之后要发给服务的。
   - `ResultWriter`：网关自己产生的失败响应（服务连不上、路径被拦下），格式和后端的统一返回体 `R` 一致，前端不用区分是谁返回的。
-  - `TraceIds`：请求编号：一次请求在网关和后面各服务的日志里用同一个编号，排查问题时拿它把几边的日志对上。
 
 ### mugsun-cloud-auth（1 个）
 

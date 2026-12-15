@@ -17,6 +17,13 @@
 			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-core-tool</artifactId>
 		</dependency>
+		<!-- W3C traceparent 解析/格式化与 MDC 段已抽到 core 的 starter-trace（替代原 inner.W3cTraceContext）；
+		     出站 flags 不再写死 01，而跟随上游采样标志。版本显式 0.4.0-SNAPSHOT 的原因见 cloud-common 的 starter-doc 处 -->
+		<dependency>
+			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-starter-trace</artifactId>
+			<version>0.4.0-SNAPSHOT</version>
+		</dependency>
 		<dependency>
 			<groupId>com.mugsun</groupId>
 			<artifactId>mugsun-starter-i18n</artifactId>

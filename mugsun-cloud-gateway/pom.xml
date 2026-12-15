@@ -56,6 +56,13 @@
 			<groupId>io.micrometer</groupId>
 			<artifactId>micrometer-registry-prometheus</artifactId>
 		</dependency>
+		<!-- 链路追踪已抽到 core 的 starter-trace（替代原网关 TraceIdFilter/TraceIds，reactive 子装配自动注册 TraceWebFilter）；
+		     父 pom 导入的 0.3.0 BOM 不含新 starter，故显式 0.4.0-SNAPSHOT，原因见 cloud-common 的 starter-doc 处 -->
+		<dependency>
+			<groupId>com.mugsun</groupId>
+			<artifactId>mugsun-starter-trace</artifactId>
+			<version>0.4.0-SNAPSHOT</version>
+		</dependency>
 		<!-- 过渡期：JSON 仍用 Jackson 2（com.fasterxml.jackson）。Spring Boot 4 默认只装配 Jackson 3，ResultWriter 要的
 		     ObjectMapper 由这个模块装配。各服务的经 mugsun-starter-web 带入，网关不带它，单独引入。
 		     换到 Jackson 3 以后和 application.yml 里的 spring.http.codecs.preferred-json-mapper 一起去掉 -->

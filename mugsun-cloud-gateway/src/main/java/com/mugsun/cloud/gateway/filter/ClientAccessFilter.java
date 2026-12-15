@@ -7,7 +7,7 @@ import com.mugsun.cloud.gateway.support.ClientViewResolver;
 import com.mugsun.cloud.gateway.support.IpRanges;
 import com.mugsun.cloud.gateway.support.PathPrefixes;
 import com.mugsun.cloud.gateway.support.RequestPaths;
-import com.mugsun.cloud.gateway.support.TraceIds;
+import com.mugsun.core.trace.web.TraceWebFilter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -111,7 +111,7 @@ public class ClientAccessFilter implements GlobalFilter, Ordered {
 				path = path.substring(0, MAX_LOGGED_PATH) + "...";
 			}
 			log.debug("不转发（{}）：{} {}，客户端 {}，请求编号 {}", why, exchange.getRequest().getMethod(), path, clientIp,
-				TraceIds.of(exchange));
+				TraceWebFilter.traceIdOf(exchange));
 		}
 		return Mono.error(new GatewayRejectedException(HttpStatus.FORBIDDEN, message));
 	}

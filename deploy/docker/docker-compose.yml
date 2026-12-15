@@ -417,17 +417,19 @@ services:
       # 单体版里这个变量配给后端，微服务版配给网关（docs/deployment.md 第 2 节）
       MUGSUN_OPENAPI_TRUSTED_PROXIES: ${MUGSUN_NET_PREFIX:-172.30.89}.10/32
       # 网关的开关：访问日志、按客户端地址限制访问、限流，写法见 docs/deployment.md 第 10 节。
-      # 默认值只写在网关一处，这里不再写一遍：没配的传进去是空值，网关把空值当成没配。
+      # 限流与受限路径在这里带安全缺省（与 Helm values 对齐）：全局 600/60s，登录 20/60s、验证码 30/60s 更严；
+      # /actuator、/v3/api-docs、/swagger-ui 默认受限且无放行网段（对外不可访，需要时用 .env 把 RESTRICTED_ALLOW_IPS 设成内网 CIDR）。
+      # 其余开关没配的传空值，网关把空值当成没配，均可用 .env 覆盖上面的缺省。
       # 网关加了新开关要在这里补上，否则写进 .env 也不生效（smoke.sh 会查）。
       # 按地址的那几项在这份编排里认的是谁，见第 16 节「网关看到的客户端地址」
       MUGSUN_GATEWAY_ACCESS_LOG: ${MUGSUN_GATEWAY_ACCESS_LOG:-}
       MUGSUN_GATEWAY_SLOW_MILLIS: ${MUGSUN_GATEWAY_SLOW_MILLIS:-}
       MUGSUN_GATEWAY_DENY_IPS: ${MUGSUN_GATEWAY_DENY_IPS:-}
       MUGSUN_GATEWAY_ALLOW_IPS: ${MUGSUN_GATEWAY_ALLOW_IPS:-}
-      MUGSUN_GATEWAY_RESTRICTED_PATHS: ${MUGSUN_GATEWAY_RESTRICTED_PATHS:-}
+      MUGSUN_GATEWAY_RESTRICTED_PATHS: ${MUGSUN_GATEWAY_RESTRICTED_PATHS:-/actuator,/v3/api-docs,/swagger-ui}
       MUGSUN_GATEWAY_RESTRICTED_ALLOW_IPS: ${MUGSUN_GATEWAY_RESTRICTED_ALLOW_IPS:-}
-      MUGSUN_GATEWAY_RATE_LIMIT: ${MUGSUN_GATEWAY_RATE_LIMIT:-}
-      MUGSUN_GATEWAY_RATE_LIMIT_PATHS: ${MUGSUN_GATEWAY_RATE_LIMIT_PATHS:-}
+      MUGSUN_GATEWAY_RATE_LIMIT: ${MUGSUN_GATEWAY_RATE_LIMIT:-600/60s}
+      MUGSUN_GATEWAY_RATE_LIMIT_PATHS: ${MUGSUN_GATEWAY_RATE_LIMIT_PATHS:-/auth/login=20/60s,/auth/captcha=30/60s}
       MUGSUN_GATEWAY_RATE_LIMIT_EXEMPT_IPS: ${MUGSUN_GATEWAY_RATE_LIMIT_EXEMPT_IPS:-}
       # 限流计数存哪：本编排网关是单实例（固定 IP），默认内存桶即可。扩成多网关实例时必须显式
       # MUGSUN_GATEWAY_RATE_LIMIT_STORE=REDIS 并给出带口令的 REDIS_URI，否则各实例各数一份、上限按副本数放大
