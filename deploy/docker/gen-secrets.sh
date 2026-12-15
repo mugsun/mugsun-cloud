@@ -120,7 +120,8 @@ fi
 # 文件已存在时只纠正属主（内容不动），与上面新建时保持同一个属主口径。
 if [ -s "${PROMETHEUS}" ]; then
 	chown "${PROM_UID}:${PROM_UID}" "${PROMETHEUS}" "$(dirname "${PROMETHEUS}")"
-	chmod 600 "${PROMETHEUS}" 700 "$(dirname "${PROMETHEUS}")"
+	chmod 600 "${PROMETHEUS}"
+	chmod 700 "$(dirname "${PROMETHEUS}")"
 fi
 
 have=0
