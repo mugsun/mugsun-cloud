@@ -30,6 +30,8 @@ export MUGSUN_MONITOR_PORT="$MONITOR_PORT"
 export MUGSUN_PROMETHEUS_PORT="$PROM_PORT"
 export MUGSUN_GRAFANA_PORT="$GRAFANA_PORT"
 export MUGSUN_GRAFANA_PASSWORD="SplitDbSmokePassword123!"
+# 监控中心口令：非 dev 环境默认口令会触发 SecurityConfiguration 的拒绝启动守卫（单库 smoke.sh 有设这一项）
+export MUGSUN_MONITOR_PASSWORD="SplitDbSmokePassword123!"
 export MUGSUN_PUBLIC_URL="http://127.0.0.1:${HTTP_PORT}"
 export MUGSUN_GATEWAY_RATE_LIMIT="300/60s"
 
